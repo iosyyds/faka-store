@@ -23,6 +23,8 @@ export default function Home() {
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [hoveredProduct, setHoveredProduct] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [detail, setDetail] = useState<any>(null);
+  const [openSection, setOpenSection] = useState('intro');
   const [toast, setToast] = useState('');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -70,7 +72,12 @@ export default function Home() {
     setOrderResult(null);
     setQrCode('');
     setPolling(false);
+    setDetail(null);
+    setOpenSection('intro');
     setShowBuy(true);
+    fetch(`${API_BASE}/product_detail.php?id=${p.id}`).then(r => r.json()).then(d => {
+      if (d && d.code === 0 && d.data) setDetail(d.data);
+    }).catch(() => {});
   };
 
   const closeModal = () => {
@@ -394,6 +401,40 @@ export default function Home() {
                     </div>
                     <div style={{ fontSize: 18, fontWeight: 700, color: '#FF3B30' }}>¥{Number(selectedProduct.price).toFixed(2)}</div>
                   </div>
+                  {/* 商品详情 / 购买须知 / 使用教程 */}
+                  {(() => {
+                    const sections = [
+                      { key: 'intro', title: '商品介绍', text: (detail?.description ?? selectedProduct.description ?? '') },
+                      { key: 'notice', title: '购买须知', text: (detail?.purchase_notice ?? '') },
+                      { key: 'tutorial', title: '使用教程', text: (detail?.tutorial ?? '') },
+                    ].filter((s) => String(s.text || '').trim() !== '');
+                    if (sections.length === 0) return null;
+                    return (
+                      <div style={{ border: '1px solid #E5E5EA', borderRadius: 12, marginBottom: 16, overflow: 'hidden' }}>
+                        {sections.map((s, idx) => {
+                          const open = openSection === s.key;
+                          return (
+                            <div key={s.key} style={{ borderTop: idx === 0 ? 'none' : '1px solid #F2F2F7' }}>
+                              <button onClick={() => setOpenSection(open ? '' : s.key)} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '11px 14px', background: open ? '#F5F5F7' : '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', transition: 'background 0.2s ease' }}>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#1d1d1f' }}>
+                                  {s.key === 'intro' && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#007AFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>}
+                                  {s.key === 'notice' && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9500" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>}
+                                  {s.key === 'tutorial' && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34C759" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>}
+                                  {s.title}
+                                </span>
+                                <span style={{ display: 'flex', alignItems: 'center', color: '#86868B', transition: 'transform .3s', transform: open ? 'rotate(180deg)' : 'none' }}>
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </span>
+                              </button>
+                              {open && (
+                                <div style={{ padding: '0 14px 14px', background: '#F5F5F7', fontSize: 12.5, lineHeight: 1.75, color: '#4a4a4f', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 220, overflowY: 'auto' }}>{s.text}</div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                   <div style={{ marginBottom: 14 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 6 }}>联系方式</div>
                     <input type="tel" placeholder="请输入手机号" value={contact} onChange={(e) => setContact(e.target.value.replace(/[^0-9]/g, ''))} maxLength={11} style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E5EA', background: '#fff', borderRadius: 10, fontSize: 13, outline: 'none', height: 38, boxSizing: 'border-box', transition: 'all 0.2s ease' }} onFocus={(e) => { e.currentTarget.style.borderColor = '#007AFF'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,122,255,0.1)'; }} onBlur={(e) => { e.currentTarget.style.borderColor = '#E5E5EA'; e.currentTarget.style.boxShadow = 'none'; }} />
