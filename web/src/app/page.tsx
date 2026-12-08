@@ -75,9 +75,12 @@ export default function Home() {
     setDetail(null);
     setOpenSection('intro');
     setShowBuy(true);
-    fetch(`${API_BASE}/product_detail.php?id=${p.id}`).then(r => r.json()).then(d => {
-      if (d && d.code === 0 && d.data) setDetail(d.data);
-    }).catch(() => {});
+    // 等弹窗动画播完再请求详情，避免动画期间重渲染整页导致掉帧
+    setTimeout(() => {
+      fetch(`${API_BASE}/product_detail.php?id=${p.id}`).then(r => r.json()).then(d => {
+        if (d && d.code === 0 && d.data) setDetail(d.data);
+      }).catch(() => {});
+    }, 400);
   };
 
   const closeModal = () => {
@@ -241,7 +244,7 @@ export default function Home() {
               padding: isMobile ? '8px 10px' : '10px 12px',
               display: 'flex', flexDirection: isMobile ? 'row' : 'column', gap: isMobile ? 12 : 0, alignItems: isMobile ? 'center' : 'stretch',
               transform: isMobile || isSoldOut ? 'none' : (hoveredProduct === p.id ? 'translateY(-2px) scale(1.01)' : 'translateY(0) scale(1)'),
-              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+              transition: isMobile ? 'none' : 'transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease'
             }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}>
@@ -324,8 +327,8 @@ export default function Home() {
 
       {/* 购买弹窗 */}
       {showBuy && selectedProduct && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, animation: 'fadeIn 0.2s ease' }}>
-          <div style={{ background: '#fff', borderRadius: 20, width: '100%', maxWidth: 400, maxHeight: '88vh', overflowY: 'auto', animation: 'scaleIn 0.25s cubic-bezier(0.4, 0, 0.2, 1)', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, animation: 'fadeIn 0.18s ease', willChange: 'opacity' }}>
+          <div style={{ background: '#fff', borderRadius: 20, width: '100%', maxWidth: 400, maxHeight: '88vh', overflowY: 'auto', animation: 'scaleIn 0.22s cubic-bezier(0.4, 0, 0.2, 1)', boxShadow: '0 20px 60px rgba(0,0,0,0.18)', willChange: 'transform, opacity', transform: 'translateZ(0)' }}>
             <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid #F2F2F7', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
               <div style={{ fontSize: 17, fontWeight: 600 }}>{orderResult ? '订单详情' : '确认购买'}</div>
               <button onClick={closeModal} style={{ cursor: 'pointer', color: '#86868B', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: '#F2F2F7', border: 'none', padding: 0, transition: 'all 0.2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = '#E5E5EA'; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#F2F2F7'; }}>
