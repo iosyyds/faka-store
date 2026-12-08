@@ -327,7 +327,18 @@ export default function Home() {
 
       {/* 购买弹窗 */}
       {showBuy && selectedProduct && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, animation: 'fadeIn 0.18s ease', willChange: 'opacity' }}>
+        <>
+        {/* 毛玻璃底层：静态不参与动画，只合成一次，不随弹窗缩放重算 */}
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 200,
+          background: 'rgba(0,0,0,0.38)',
+          backdropFilter: 'saturate(140%) blur(10px)',
+          WebkitBackdropFilter: 'saturate(140%) blur(10px)',
+          transform: 'translateZ(0)',
+          willChange: 'backdrop-filter',
+        }} />
+        {/* 内容层：动画只在这一层跑，与模糊层互不干扰 */}
+        <div style={{ position: 'fixed', inset: 0, zIndex: 201, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, animation: 'fadeIn 0.18s ease' }}>
           <div style={{ background: '#fff', borderRadius: 20, width: '100%', maxWidth: 400, maxHeight: '88vh', overflowY: 'auto', animation: 'scaleIn 0.22s cubic-bezier(0.4, 0, 0.2, 1)', boxShadow: '0 20px 60px rgba(0,0,0,0.18)', willChange: 'transform, opacity', transform: 'translateZ(0)' }}>
             <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid #F2F2F7', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
               <div style={{ fontSize: 17, fontWeight: 600 }}>{orderResult ? '订单详情' : '确认购买'}</div>
@@ -479,6 +490,7 @@ export default function Home() {
             </div>
           </div>
         </div>
+        </>
       )}
 
       {/* Toast 提示 */}
