@@ -332,10 +332,8 @@ export default function Home() {
         <div style={{
           position: 'fixed', inset: 0, zIndex: 200,
           background: 'rgba(0,0,0,0.38)',
-          backdropFilter: 'saturate(140%) blur(10px)',
-          WebkitBackdropFilter: 'saturate(140%) blur(10px)',
-          transform: 'translateZ(0)',
-          willChange: 'backdrop-filter',
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
         }} />
         {/* 内容层：动画只在这一层跑，与模糊层互不干扰 */}
         <div style={{ position: 'fixed', inset: 0, zIndex: 201, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, animation: 'fadeIn 0.18s ease' }}>
