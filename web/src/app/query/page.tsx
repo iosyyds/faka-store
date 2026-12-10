@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 
 const API_BASE = 'https://api.puaaa.cn/api';
@@ -20,6 +20,13 @@ function makeToken() {
   return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 }
 
+function genCaptchaText() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
 export default function QueryPage() {
   const [loaded, setLoaded] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -29,6 +36,9 @@ export default function QueryPage() {
   const [captchaInput, setCaptchaInput] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaErr, setCaptchaErr] = useState(false);
+  const [serverCaptcha, setServerCaptcha] = useState(false);
+  const [captchaText, setCaptchaText] = useState('');
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [qtoken, setQtoken] = useState('');
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -43,21 +53,60 @@ export default function QueryPage() {
     setIsMobile(window.innerWidth < 768);
     setIsWechat(/MicroMessenger/i.test(navigator.userAgent));
     setCaptchaToken(makeToken());
+    setCaptchaText(genCaptchaText());
+    // 探测后端是否已升级（captcha.php 返回 svg 才算升级），未升级则回退本地验证码
+    fetch(`${API_BASE}/captcha.php?t=probe${makeToken()}`, { cache: 'no-store' }).then(r => {
+      const ct = (r.headers.get('content-type') || '').toLowerCase();
+      setServerCaptcha(r.ok && ct.includes('svg'));
+    }).catch(() => setServerCaptcha(false));
     fetch(`${API_BASE}/site.php`, { cache: 'no-store' }).then(r => r.json()).then(d => {
       const data = d?.data && typeof d.data === 'object' ? d.data : d && typeof d === 'object' ? d : {};
       setSite(data);
     }).catch(() => {});
   }, []);
 
-  const refreshCaptcha = () => { setCaptchaToken(makeToken()); setCaptchaInput(''); setCaptchaErr(false); };
+  useEffect(() => { if (!serverCaptcha) drawCaptcha(); }, [captchaText, serverCaptcha, loaded]);
+
+  function drawCaptcha() {
+    const canvas = canvasRef.current;
+    if (!canvas || !captchaText) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const charWidth = w / captchaText.length;
+    for (let i = 0; i < captchaText.length; i++) {
+      ctx.save();
+      ctx.font = 'bold 24px -apple-system, "SF Pro Display", sans-serif';
+      ctx.fillStyle = '#007AFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const x = charWidth * i + charWidth / 2;
+      const y = h / 2 + (Math.random() - 0.5) * 4;
+      ctx.translate(x, y);
+      ctx.rotate((Math.random() - 0.5) * 0.15);
+      ctx.fillText(captchaText[i], 0, 0);
+      ctx.restore();
+    }
+  }
+
+  const refreshCaptcha = () => {
+    setCaptchaToken(makeToken());
+    setCaptchaText(genCaptchaText());
+    setCaptchaInput('');
+    setCaptchaErr(false);
+  };
 
   async function handleQuery() {
     if (!phone.trim()) { setErr('请输入手机号'); return; }
     if (!/^1\d{10}$/.test(phone.trim())) { setErr('手机号格式不正确，请检查后重新输入'); return; }
     if (!captchaInput.trim()) { setErr('请输入验证码'); return; }
+    if (!serverCaptcha && captchaInput.trim().toUpperCase() !== captchaText) { setErr('验证码错误，请重新输入'); refreshCaptcha(); return; }
     setLoading(true); setErr(''); setOrders([]); setSearched(false);
     try {
-      const qs = `contact=${encodeURIComponent(phone.trim())}&token=${encodeURIComponent(captchaToken)}&code=${encodeURIComponent(captchaInput.trim())}`;
+      const qs = serverCaptcha
+        ? `contact=${encodeURIComponent(phone.trim())}&token=${encodeURIComponent(captchaToken)}&code=${encodeURIComponent(captchaInput.trim())}`
+        : `contact=${encodeURIComponent(phone.trim())}`;
       const res = await fetch(`${API_BASE}/order_query.php?${qs}`);
       const data = await res.json();
       if (data.code === 0 && data.data) {
@@ -72,6 +121,7 @@ export default function QueryPage() {
 
   async function openDetail(o: OrderInfo) {
     setDetail(o);
+    if (!serverCaptcha) return;
     if (o.status !== 1 || !qtoken) return;
     setDetailLoading(true);
     try {
@@ -158,13 +208,17 @@ export default function QueryPage() {
             <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: appleSubtext, marginBottom: 8 }}>验证码</label>
             <div style={{ display: 'flex', gap: 10 }}>
               <input type="text" placeholder="请输入验证码" value={captchaInput} onChange={(e) => setCaptchaInput(e.target.value)} style={{ ...inputStyle, flex: 1 }} maxLength={4} onKeyDown={(e) => e.key === 'Enter' && handleQuery()} onFocus={(e) => { e.currentTarget.style.borderColor = appleBlue; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,122,255,0.1)'; }} onBlur={(e) => { e.currentTarget.style.borderColor = '#E5E5EA'; e.currentTarget.style.boxShadow = 'none'; }} />
-              {captchaErr ? (
-                <div onClick={refreshCaptcha} style={{ width: 90, height: 38, borderRadius: 10, border: '1px solid #E5E5EA', background: '#F5F5F7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, lineHeight: 1.3 }}>
-                  <span style={{ fontSize: 11, color: appleSubtext }}>加载失败</span>
-                  <span style={{ fontSize: 11, color: appleBlue }}>点击重试</span>
-                </div>
+              {serverCaptcha ? (
+                captchaErr ? (
+                  <div onClick={refreshCaptcha} style={{ width: 90, height: 38, borderRadius: 10, border: '1px solid #E5E5EA', background: '#F5F5F7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, lineHeight: 1.3 }}>
+                    <span style={{ fontSize: 11, color: appleSubtext }}>加载失败</span>
+                    <span style={{ fontSize: 11, color: appleBlue }}>点击重试</span>
+                  </div>
+                ) : (
+                  <img src={`${API_BASE}/captcha.php?t=${captchaToken}`} alt="验证码" onClick={refreshCaptcha} width={90} height={38} onError={() => setCaptchaErr(true)} onLoad={() => setCaptchaErr(false)} style={{ borderRadius: 10, cursor: 'pointer', border: '1px solid #E5E5EA', height: 38, flexShrink: 0, boxSizing: 'border-box', objectFit: 'cover', background: '#F5F5F7' }} title="点击刷新" />
+                )
               ) : (
-                <img src={`${API_BASE}/captcha.php?t=${captchaToken}`} alt="验证码" onClick={refreshCaptcha} width={90} height={38} onError={() => setCaptchaErr(true)} onLoad={() => setCaptchaErr(false)} style={{ borderRadius: 10, cursor: 'pointer', border: '1px solid #E5E5EA', height: 38, flexShrink: 0, boxSizing: 'border-box', objectFit: 'cover', background: '#F5F5F7' }} title="点击刷新" />
+                <canvas ref={canvasRef} width={90} height={38} onClick={refreshCaptcha} style={{ borderRadius: 10, cursor: 'pointer', border: '1px solid #E5E5EA', height: 38, flexShrink: 0, boxSizing: 'border-box', background: '#F5F5F7' }} title="点击刷新" />
               )}
             </div>
           </div>

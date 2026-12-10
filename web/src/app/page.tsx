@@ -99,7 +99,11 @@ export default function Home() {
     const timer = setInterval(() => {
       count++;
       if (count > 60) { clearInterval(timer); timerRef.current = null; setPolling(false); return; }
-      fetch(`${API_BASE}/order_status.php?order_no=${orderId}&contact=${encodeURIComponent(contact)}`).then(r => r.json()).then(data => {
+      const url = `${API_BASE}/order_status.php?order_no=${orderId}&contact=${encodeURIComponent(contact)}`;
+      fetch(url).then(r => { if (!r.ok) throw new Error('fallback'); return r.json(); }).catch(() => {
+        // 后端尚未升级时回退旧接口，保证付款后仍能出卡密
+        return fetch(`${API_BASE}/order_query.php?order_no=${orderId}&contact=${encodeURIComponent(contact)}`).then(r => r.json());
+      }).then(data => {
         const order = data.data || data.order || data;
         if (order.status === 'paid' || order.status === 1 || order.status === 'success') {
           clearInterval(timer);
