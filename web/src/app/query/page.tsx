@@ -28,6 +28,7 @@ export default function QueryPage() {
   const [phone, setPhone] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaErr, setCaptchaErr] = useState(false);
   const [qtoken, setQtoken] = useState('');
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -48,7 +49,7 @@ export default function QueryPage() {
     }).catch(() => {});
   }, []);
 
-  const refreshCaptcha = () => { setCaptchaToken(makeToken()); setCaptchaInput(''); };
+  const refreshCaptcha = () => { setCaptchaToken(makeToken()); setCaptchaInput(''); setCaptchaErr(false); };
 
   async function handleQuery() {
     if (!phone.trim()) { setErr('请输入手机号'); return; }
@@ -157,7 +158,14 @@ export default function QueryPage() {
             <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: appleSubtext, marginBottom: 8 }}>验证码</label>
             <div style={{ display: 'flex', gap: 10 }}>
               <input type="text" placeholder="请输入验证码" value={captchaInput} onChange={(e) => setCaptchaInput(e.target.value)} style={{ ...inputStyle, flex: 1 }} maxLength={4} onKeyDown={(e) => e.key === 'Enter' && handleQuery()} onFocus={(e) => { e.currentTarget.style.borderColor = appleBlue; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,122,255,0.1)'; }} onBlur={(e) => { e.currentTarget.style.borderColor = '#E5E5EA'; e.currentTarget.style.boxShadow = 'none'; }} />
-              <img src={`${API_BASE}/captcha.php?t=${captchaToken}`} alt="验证码" onClick={refreshCaptcha} width={90} height={38} style={{ borderRadius: 10, cursor: 'pointer', border: '1px solid #E5E5EA', height: 38, flexShrink: 0, boxSizing: 'border-box', objectFit: 'cover' }} title="点击刷新" />
+              {captchaErr ? (
+                <div onClick={refreshCaptcha} style={{ width: 90, height: 38, borderRadius: 10, border: '1px solid #E5E5EA', background: '#F5F5F7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, lineHeight: 1.3 }}>
+                  <span style={{ fontSize: 11, color: appleSubtext }}>加载失败</span>
+                  <span style={{ fontSize: 11, color: appleBlue }}>点击重试</span>
+                </div>
+              ) : (
+                <img src={`${API_BASE}/captcha.php?t=${captchaToken}`} alt="验证码" onClick={refreshCaptcha} width={90} height={38} onError={() => setCaptchaErr(true)} onLoad={() => setCaptchaErr(false)} style={{ borderRadius: 10, cursor: 'pointer', border: '1px solid #E5E5EA', height: 38, flexShrink: 0, boxSizing: 'border-box', objectFit: 'cover', background: '#F5F5F7' }} title="点击刷新" />
+              )}
             </div>
           </div>
           <button onClick={handleQuery} disabled={loading} style={{ width: '100%', padding: '10px', borderRadius: 10, border: 'none', background: appleBlue, color: '#fff', fontSize: 14, fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, boxShadow: '0 2px 8px rgba(0,122,255,0.2)', transition: 'all 0.2s ease', transform: 'scale(1)' }} onMouseDown={(e) => { if (!loading) e.currentTarget.style.transform = 'scale(0.97)'; }} onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}>
