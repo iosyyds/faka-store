@@ -50,7 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="zh-CN">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "(function(){try{var l=localStorage.getItem('tk_lang');if(l&&l!=='zh-cn'){var d=document.documentElement;d.classList.add('tk-i18n-pending');setTimeout(function(){d.classList.remove('tk-i18n-pending')},4000);}}catch(e){}})();" }} />
+        <script dangerouslySetInnerHTML={{ __html: "(function(){try{var l=localStorage.getItem('tk_lang');if(l&&l!=='zh-cn'){var d=document.documentElement;d.classList.add('tk-i18n-pending');setTimeout(function(){d.classList.remove('tk-i18n-pending')},8000);}}catch(e){}})();" }} />
+        <noscript><style>{`html.tk-i18n-pending body{visibility:visible !important;}`}</style></noscript>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
       <body><LangTranslator />{children}</body>
