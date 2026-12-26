@@ -6,6 +6,13 @@ const API_BASE = 'https://api.puaaa.cn/api';
 const NOTICE_READ_KEY = 'tk_notice_read_at';
 const NOTICE_COOLDOWN_MS = 60 * 60 * 1000; // 点击「我已阅读」后 1 小时内不再自动弹出
 
+const LANGS = [
+  { code: 'zh-cn', label: '简体中文', short: '简' },
+  { code: 'zh-tw', label: '繁體中文', short: '繁' },
+  { code: 'en', label: 'English', short: 'EN' },
+  { code: 'ja', label: '日本語', short: '日' },
+];
+
 const NAV_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
 
 interface NavbarProps {
@@ -60,6 +67,37 @@ export default function Navbar({
   const [annLoaded, setAnnLoaded] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const noticeBootstrapRef = React.useRef(false);
+  // 语言切换下拉（仅电脑端）
+  const [langOpen, setLangOpen] = useState(false);
+  const [lang, setLang] = useState('zh-cn');
+  const langRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('tk_lang');
+      if (saved && LANGS.some(l => l.code === saved)) setLang(saved);
+    } catch (e) {}
+  }, []);
+
+  useEffect(() => {
+    if (!langOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') setLangOpen(false); };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => { document.removeEventListener('mousedown', onDocDown); window.removeEventListener('keydown', onKeyDown); };
+  }, [langOpen]);
+
+  const chooseLang = (code: string) => {
+    setLang(code);
+    setLangOpen(false);
+    try {
+      localStorage.setItem('tk_lang', code);
+      document.documentElement.lang = code === 'zh-cn' ? 'zh-CN' : code === 'zh-tw' ? 'zh-TW' : code;
+    } catch (e) {}
+  };
 
   const fetchAnnouncements = (): Promise<NoticeItem[]> => {
     return fetch(`${API_BASE}/announcements.php`).then(r => r.json()).then(d => {
@@ -120,9 +158,38 @@ export default function Navbar({
 
   /* ===== 电脑端：小优商店风格胶囊导航 ===== */
   if (!isMobile) {
-    const links: { text: string; href: string; icon: string }[] = [{ text: '购物', href: '/', icon: 'cart' }];
-    if (sText && sHref !== '/') links.push({ text: sText, href: sHref, icon: sText });
-    const cur = pathname === '' ? '/' : pathname;
+    // 左侧导航：购物 / 订单查询 / 公告 / 常见问题（所有电脑端页面统一）
+    const leftLinks: { text: string; href: string; icon: string; match: string[] }[] = [
+      { text: '购物', href: '/', icon: 'cart', match: ['/', '/product'] },
+      { text: '订单查询', href: '/query', icon: 'query', match: ['/query'] },
+    ];
+    const rightLinks: { text: string; href: string; icon: string; match: string[] }[] = [
+      { text: '常见问题', href: '/faq', icon: 'faq', match: ['/faq'] },
+    ];
+    const cur = pathname === '' ? '/' : pathname.replace(/\/+$/, '') || '/';
+    const isLinkActive = (m: string[]) => m.includes(cur);
+    const curLang = LANGS.find(l => l.code === lang) || LANGS[0];
+    const renderLink = (l: { text: string; href: string; icon: string; match: string[] }) => {
+      const active = isLinkActive(l.match);
+      return (
+        <a
+          key={l.href + l.text}
+          href={l.href}
+          className={'tk-nav-link' + (active ? ' is-active' : '')}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 7,
+            padding: '9px 14px', borderRadius: 999,
+            fontSize: 13.5, fontWeight: 500, letterSpacing: '-0.01em',
+            textDecoration: 'none', whiteSpace: 'nowrap', transition: 'all 0.2s ease',
+          }}
+        >
+          {l.icon === 'cart' ? (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+          ) : <NavIcon text={l.icon} />}
+          {l.text}
+        </a>
+      );
+    };
 
     return (
       <>
@@ -152,29 +219,9 @@ export default function Navbar({
                 color: titleHover ? '#0d74ce' : '#1c2024', transition: 'color 0.2s ease',
               }}>甜甜发卡</span>
             </div>
-            {/* 导航链接 */}
+            {/* 导航链接：购物 / 订单查询 / 公告 / 常见问题 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {links.map((l) => {
-                const active = cur === l.href;
-                return (
-                  <a
-                    key={l.href + l.text}
-                    href={l.href}
-                    className={'tk-nav-link' + (active ? ' is-active' : '')}
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 7,
-                      padding: '9px 14px', borderRadius: 999,
-                      fontSize: 13.5, fontWeight: 500, letterSpacing: '-0.01em',
-                      textDecoration: 'none', whiteSpace: 'nowrap', transition: 'all 0.2s ease',
-                    }}
-                  >
-                    {l.icon === 'cart' ? (
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                    ) : <NavIcon text={l.icon} />}
-                    {l.text}
-                  </a>
-                );
-              })}
+              {leftLinks.map(renderLink)}
               {/* 公告 */}
               <button
                 type="button"
@@ -191,23 +238,68 @@ export default function Navbar({
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
                 公告
               </button>
+              {rightLinks.map(renderLink)}
             </div>
           </div>
 
-          {/* 右侧主按钮（黑底胶囊） */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-            {pText && (
-              <button
-                onClick={() => { window.location.href = pHref; }}
-                className="tk-btn-dark"
-                style={{
-                  height: 40, padding: '0 18px', borderRadius: 999,
-                  border: '1px solid #000', background: '#000', color: '#fff',
-                  fontSize: 13.5, fontWeight: 600, letterSpacing: '-0.01em',
-                  display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
-                  fontFamily: NAV_FONT, whiteSpace: 'nowrap',
-                }}
-              ><NavIcon text={pText} />{pText}</button>
+          {/* 右侧：语言切换下拉 */}
+          <div ref={langRef} style={{ position: 'relative', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setLangOpen(v => !v)}
+              aria-haspopup="listbox"
+              aria-expanded={langOpen}
+              aria-label="切换语言"
+              title="语言"
+              style={{
+                height: 40, padding: '0 14px', borderRadius: 999,
+                border: `1px solid ${langOpen ? '#b0b4ba' : '#d9d9e0'}`,
+                background: '#ffffff', color: '#1c2024',
+                fontSize: 13, fontWeight: 600, letterSpacing: '-0.01em',
+                display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
+                fontFamily: NAV_FONT, transition: 'border-color .2s ease, background .2s ease',
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#60646c" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>{curLang.short}</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60646c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 1, flexShrink: 0, transform: langOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s ease' }}><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            {langOpen && (
+              <div role="listbox" aria-label="语言" style={{
+                position: 'absolute', top: 'calc(100% + 10px)', right: 0, minWidth: 172,
+                padding: 8, border: '1px solid #e0e1e6', borderRadius: 18, background: '#ffffff',
+                boxShadow: '0 16px 40px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.06)',
+                display: 'grid', gap: 4, zIndex: 130, fontFamily: NAV_FONT,
+                animation: 'tkFadeIn 0.15s ease both',
+              }}>
+                {LANGS.map((o) => {
+                  const sel = lang === o.code;
+                  return (
+                    <button
+                      key={o.code}
+                      type="button"
+                      role="option"
+                      aria-selected={sel}
+                      onClick={() => chooseLang(o.code)}
+                      style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                        minHeight: 44, padding: '0 14px', border: 'none', borderRadius: 12,
+                        background: sel ? 'rgba(0,0,0,0.05)' : 'transparent',
+                        color: '#1c2024', fontSize: 15, fontWeight: sel ? 600 : 500,
+                        cursor: 'pointer', fontFamily: NAV_FONT, textAlign: 'left',
+                        whiteSpace: 'nowrap', transition: 'background .15s ease',
+                      }}
+                      onMouseEnter={(e) => { if (!sel) e.currentTarget.style.background = 'rgba(0,0,0,0.035)'; }}
+                      onMouseLeave={(e) => { if (!sel) e.currentTarget.style.background = 'transparent'; }}
+                    >
+                      <span>{o.label}</span>
+                      {sel && (
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0d74ce" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 6 9 17l-5-5"/></svg>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>

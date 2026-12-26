@@ -57,7 +57,10 @@ input, textarea, select { font-family: inherit; font-size: 16px; }
 .tk-nav-link { color: #60646c; background: transparent; }
 .tk-nav-link:hover { color: #1c2024; background: #ffffff; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
 .tk-nav-link.is-active { color: #1c2024; background: #ffffff; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
-.tk-cat-link:hover { background: #f5f5f7; }
+/* 分类项：鼠标停留 / 选中 = 白底胶囊 + 描边 + 软阴影（同参考站） */
+.tk-cat-link:hover { border-color: #d9d9e0 !important; background: #ffffff !important; color: #1c2024 !important; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07) !important; }
+.tk-cat-link:hover > span:first-child { background: #f0f0f3 !important; color: #0d74ce !important; }
+.tk-cat-link:hover > span:nth-child(2) { color: #1c2024 !important; }
 
 /* 商品详情页：白底胶囊按钮 / 支付加载旋转 */
 .tk-pill-btn { transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }

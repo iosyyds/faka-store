@@ -343,7 +343,7 @@ export default function Home() {
                 const cnt = cat.id === 'all' ? products.length : products.filter((p: any) => String(p?.category_id) === String(cat.id)).length;
                 const isUrl = cat.icon && /^https?:\/\//i.test(cat.icon);
                 return (
-                  <button key={cat.id} onClick={() => setActiveCategory(String(cat.id))} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 10px', border: `1px solid ${active ? TK.borderStrong : 'transparent'}`, borderRadius: 999, background: active ? TK.surface : 'transparent', color: active ? TK.text : TK.mutedStrong, fontSize: 13.5, fontWeight: 500, textAlign: 'left', cursor: 'pointer', boxShadow: active ? TK.shadow : 'none', transition: 'all .2s ease', fontFamily: 'inherit' }}>
+                  <button key={cat.id} className="tk-cat-link" onClick={() => setActiveCategory(String(cat.id))} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 10px', border: `1px solid ${active ? TK.borderStrong : 'transparent'}`, borderRadius: 999, background: active ? TK.surface : 'transparent', color: active ? TK.text : TK.mutedStrong, fontSize: 13.5, fontWeight: 500, textAlign: 'left', cursor: 'pointer', boxShadow: active ? TK.shadow : 'none', transition: 'all .2s ease', fontFamily: 'inherit' }}>
                     <span style={{ width: 32, height: 32, flex: '0 0 32px', borderRadius: 10, background: active ? '#e8f3ff' : TK.bg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: TK.link, overflow: 'hidden' }}>
                       {isUrl ? (
                         <img src={cat.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
