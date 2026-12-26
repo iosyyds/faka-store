@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as OpenCC from 'opencc-js';
 
-const conv = OpenCC.Converter({ from: 'cn', to: 'tw' });
+const rawConv = OpenCC.Converter({ from: 'cn', to: 'twp' });
+// 个别术语修正：保留品牌词「微信」；台湾惯用「帳號」而非「賬號」
+const fixTW = (t) => t.replace(/微訊/g, '微信').replace(/賬/g, '帳');
+const conv = (s) => fixTW(rawConv(s));
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dictPath = path.join(root, 'src/lib/langDict.ts');
 const src = fs.readFileSync(dictPath, 'utf8');
@@ -34,7 +37,7 @@ const phrases = [
 const phraseOut = [];
 for (const p of phrases) {
   const t = conv(p);
-  if (t !== p && t.length === p.length) phraseOut.push([p, t]);
+  if (t !== p) phraseOut.push([p, t]);
 }
 
 // 3) 单字级繁简映射（兜底转换任意后台动态文本）
