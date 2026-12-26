@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Navbar from '@/components/Navbar';
 import { softTagStyle, SOFT_BADGE } from '@/lib/tag';
 
@@ -64,6 +64,12 @@ export default function ProductPage() {
   const [confirmChecked, setConfirmChecked] = useState<boolean[]>(CONFIRM_ITEMS.map(() => false));
   // 正在打开支付页面
   const [openingPay, setOpeningPay] = useState(false);
+  // 等待支付完成（新窗口打开收银台后，本页轮询）
+  const [waitingOpen, setWaitingOpen] = useState(false);
+  const [payOrderNo, setPayOrderNo] = useState('');
+  const [payContact, setPayContact] = useState('');
+  const [orderCopied, setOrderCopied] = useState(false);
+  const pollTimerRef = useRef<any>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -115,11 +121,14 @@ export default function ProductPage() {
     setConfirmOpen(true);
   };
 
-  // 确认并继续付款：创单 → 打开支付页面
+  // 确认并继续付款：创单 → 新窗口打开收银台 → 本页显示「等待支付完成」并轮询
   const createOrderAndPay = () => {
     if (!product) return;
     setConfirmOpen(false);
     setOrdering(true);
+    // 必须在点击的同步阶段先开空白窗口，异步回调里再 window.open 会被浏览器拦截
+    let payWin: Window | null = null;
+    try { payWin = window.open('about:blank', '_blank'); } catch (e) { payWin = null; }
     fetch(`${API_BASE}/order_create.php`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -128,21 +137,82 @@ export default function ProductPage() {
       if (data.code === 0 || data.code === 200 || data.success) {
         const order = data.data || data.order || data;
         const qr = order.qr_code || order.qrcode || order.code_url || '';
-        const orderNo = order.order_no || order.order_id || order.id || '';
+        const orderNo = String(order.order_no || order.order_id || order.id || '');
         try {
-          sessionStorage.setItem('tk_pay', JSON.stringify({
+          const payPayload = JSON.stringify({
             order_no: orderNo, qr, amount: Number(product.price * quantity).toFixed(2),
             name: product.name, contact, quantity,
-          }));
+          });
+          sessionStorage.setItem('tk_pay', payPayload);
+          // 新窗口是下单前就打开的空白页，sessionStorage 不含本单信息，这里同步写入
+          if (payWin && !payWin.closed) payWin.sessionStorage.setItem('tk_pay', payPayload);
         } catch (e) {}
         setOrdering(false);
+        setPayOrderNo(orderNo);
+        setPayContact(contact);
         setOpeningPay(true);
-        setTimeout(() => { window.location.href = `/pay?order_no=${encodeURIComponent(orderNo)}`; }, 1100);
+        setTimeout(() => {
+          if (payWin === null) {
+            // 弹窗被浏览器拦截：当前窗口直接进入收银台
+            window.location.href = `/pay?order_no=${encodeURIComponent(orderNo)}`;
+            return;
+          }
+          try { if (!payWin.closed) payWin.location.href = `/pay?order_no=${encodeURIComponent(orderNo)}`; } catch (e) {}
+          setOpeningPay(false);
+          setWaitingOpen(true);
+        }, 900);
       } else {
+        try { if (payWin && !payWin.closed) payWin.close(); } catch (e) {}
         showToast(data.msg || data.message || '下单失败');
         setOrdering(false);
       }
-    }).catch(() => { showToast('网络错误，请重试'); setOrdering(false); });
+    }).catch(() => {
+      try { if (payWin && !payWin.closed) payWin.close(); } catch (e) {}
+      showToast('网络错误，请重试');
+      setOrdering(false);
+    });
+  };
+
+  // 等待支付完成：每 2 秒查一次订单状态，付款成功后自动跳转订单查询页
+  useEffect(() => {
+    if (!waitingOpen || !payOrderNo) return;
+    let count = 0;
+    let stopped = false;
+    const tick = () => {
+      count++;
+      if (count > 180) { clearInterval(pollTimerRef.current); return; } // 6 分钟
+      const url = `${API_BASE}/order_status.php?order_no=${encodeURIComponent(payOrderNo)}&contact=${encodeURIComponent(payContact)}`;
+      fetch(url).then(r => { if (!r.ok) throw new Error('fallback'); return r.json(); }).catch(() => {
+        // 后端尚未升级时回退旧接口
+        return fetch(`${API_BASE}/order_query.php?order_no=${encodeURIComponent(payOrderNo)}&contact=${encodeURIComponent(payContact)}`).then(r => r.json());
+      }).then(data => {
+        if (stopped) return;
+        const order = data?.data || data?.order || data;
+        if (!order) return;
+        const st = order.status;
+        if (st === 'paid' || st === 1 || st === 'success') {
+          clearInterval(pollTimerRef.current);
+          stopped = true;
+          window.location.href = '/query';
+        }
+      }).catch(() => {});
+    };
+    tick();
+    pollTimerRef.current = setInterval(tick, 2000);
+    return () => { stopped = true; clearInterval(pollTimerRef.current); };
+  }, [waitingOpen, payOrderNo, payContact]);
+
+  const copyOrderNo = () => {
+    if (!payOrderNo) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(payOrderNo).then(() => { setOrderCopied(true); setTimeout(() => setOrderCopied(false), 1500); }).catch(() => {});
+    }
+  };
+
+  const reopenPayPage = () => {
+    const url = `/pay?order_no=${encodeURIComponent(payOrderNo)}`;
+    const w = window.open(url, '_blank');
+    if (!w) window.location.href = url;
   };
 
   const shareProduct = () => {
@@ -453,6 +523,59 @@ export default function ProductPage() {
                 {ordering ? '正在创建订单...' : `确认并继续付款 (${confirmCount}/${CONFIRM_ITEMS.length})`}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== 等待支付完成（新窗口打开收银台后，本页轮询状态） ===== */}
+      {waitingOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 390, background: 'rgba(0,0,0,0.32)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px 12px', boxSizing: 'border-box' }}>
+          <div style={{ position: 'relative', width: 'min(408px, 100%)', background: '#fff', borderRadius: 24, padding: '30px 30px 22px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.20)', overflow: 'hidden', animation: 'scaleIn 0.2s cubic-bezier(0.4, 0, 0.2, 1)' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: 'linear-gradient(90deg, #1e6bff, #4f8cff)' }} />
+
+            {/* 旋转圈 */}
+            <div style={{ width: 46, height: 46, margin: '8px auto 20px', borderRadius: '50%', border: '3.5px solid #e6e9f0', borderTopColor: '#0b63f6', animation: 'tkSpin 0.9s linear infinite' }} />
+
+            <div style={{ fontSize: 21, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em', marginBottom: 8 }}>等待支付完成</div>
+            <div style={{ fontSize: 13, color: '#7a808a', lineHeight: 1.7, margin: '0 auto 18px', maxWidth: 300 }}>已在新窗口打开支付页面，付款后本页会自动跳转到订单</div>
+
+            {/* 订单号 + 复制 */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 12px 12px 16px', background: '#f4f5f8', borderRadius: 12, marginBottom: 16 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+                <span style={{ fontSize: 12.5, color: '#7a808a', flexShrink: 0 }}>订单号</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#1c2024', letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{payOrderNo}</span>
+              </span>
+              <button onClick={copyOrderNo} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid #e2e4e9', background: '#fff', color: '#1c2024', fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit', transition: 'all .15s ease' }}>
+                {orderCopied ? (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#12a150" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                ) : (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                )}
+                {orderCopied ? '已复制' : '复制'}
+              </button>
+            </div>
+
+            {/* 状态胶囊 */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 18px', borderRadius: 999, background: '#eef4fe', border: '1px solid #c5d9fc', color: '#1b64f2', fontSize: 13, fontWeight: 600, marginBottom: 20 }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#1b64f2', animation: 'tkPulse 1.4s ease-out infinite' }} />
+              正在检测付款状态...
+            </div>
+
+            {/* 主按钮：我已付款，查看订单 */}
+            <button onClick={() => { window.location.href = '/query'; }} style={{ width: '100%', height: 48, borderRadius: 14, border: 'none', background: 'linear-gradient(180deg, #2f6bff, #1a56f0)', color: '#fff', fontSize: 15.5, fontWeight: 800, letterSpacing: '-0.01em', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 6px 16px rgba(26,86,240,0.28)', transition: 'filter .15s ease, transform .15s ease' }} onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.05)'; }} onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; e.currentTarget.style.transform = 'none'; }} onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.985)'; }} onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}>
+              我已付款，查看订单
+            </button>
+
+            {/* 次按钮：重新打开支付页 */}
+            <button onClick={reopenPayPage} style={{ width: '100%', height: 46, marginTop: 10, borderRadius: 14, border: 'none', background: '#f1f2f4', color: '#1c2024', fontSize: 14.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, cursor: 'pointer', fontFamily: 'inherit', transition: 'background .15s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = '#e9eaee'; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#f1f2f4'; }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+              重新打开支付页
+            </button>
+
+            {/* 取消 */}
+            <button onClick={() => setWaitingOpen(false)} style={{ marginTop: 16, padding: '4px 10px', border: 'none', background: 'transparent', color: '#9aa0a8', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+              取消，不再提示
+            </button>
           </div>
         </div>
       )}

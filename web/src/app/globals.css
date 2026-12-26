@@ -64,3 +64,4 @@ input, textarea, select { font-family: inherit; font-size: 16px; }
 .tk-pill-btn:hover { background: #fafafa !important; box-shadow: 0 6px 16px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.06) !important; }
 .tk-pill-btn:active { transform: scale(0.975); }
 @keyframes tkSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes tkPulse { 0% { box-shadow: 0 0 0 0 rgba(27,100,242,0.45); } 70% { box-shadow: 0 0 0 6px rgba(27,100,242,0); } 100% { box-shadow: 0 0 0 0 rgba(27,100,242,0); } }
