@@ -49,3 +49,12 @@ input, textarea, select { font-family: inherit; font-size: 16px; }
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
   animation: tagSweep 2s infinite;
 }
+
+/* 桌面端（小优商店风格）交互态 */
+.tk-row:hover { background: rgba(255,255,255,0.75); }
+.tk-btn-dark { transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }
+.tk-btn-dark:hover { transform: translateY(-1px); box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
+.tk-nav-link { color: #60646c; background: transparent; }
+.tk-nav-link:hover { color: #1c2024; background: #ffffff; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
+.tk-nav-link.is-active { color: #1c2024; background: #ffffff; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
+.tk-cat-link:hover { background: #f5f5f7; }

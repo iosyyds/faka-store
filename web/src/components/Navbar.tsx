@@ -13,11 +13,43 @@ interface NavbarProps {
   buttonHref?: string;
 }
 
+const NAV_SHADOW = '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)';
+
+/** 按文案匹配图标（全部为 SVG，不使用 emoji） */
+function NavIcon({ text }: { text: string }) {
+  const t = text || '';
+  const common = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, style: { flexShrink: 0 } };
+  if (t.includes('首页')) {
+    return (
+      <svg {...common}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    );
+  }
+  if (t.includes('查询')) {
+    return (
+      <svg {...common}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+    );
+  }
+  if (t.includes('问题') || t.includes('FAQ') || t.includes('faq')) {
+    return (
+      <svg {...common}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+    );
+  }
+  if (t.includes('购物') || t.includes('首页')) {
+    return (
+      <svg {...common}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+    );
+  }
+  return (
+    <svg {...common}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  );
+}
+
 export default function Navbar({
   primaryText, primaryHref, secondaryText, secondaryHref, buttonText, buttonHref,
 }: NavbarProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [titleHover, setTitleHover] = useState(false);
+  const [pathname, setPathname] = useState('/');
 
   const pText = primaryText ?? buttonText ?? '';
   const pHref = primaryHref ?? buttonHref ?? '/';
@@ -27,29 +59,111 @@ export default function Navbar({
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
     check();
+    setPathname((window.location.pathname || '/').replace(/\/index\.html$/, '/') || '/');
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
 
+  /* ===== 电脑端：小优商店风格胶囊导航 ===== */
+  if (!isMobile) {
+    const links: { text: string; href: string; icon: string }[] = [{ text: '购物', href: '/', icon: 'cart' }];
+    if (sText && sHref !== '/') links.push({ text: sText, href: sHref, icon: sText });
+    const cur = pathname === '' ? '/' : pathname;
+
+    return (
+      <nav style={{
+        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
+        padding: '14px 0 0', boxSizing: 'border-box', fontFamily: NAV_FONT,
+      }}>
+        <div style={{
+          width: 'min(1360px, calc(100% - 32px))', margin: '0 auto',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14,
+          border: '1px solid rgba(224,225,230,0.95)', borderRadius: 999,
+          background: 'rgba(240,240,243,0.88)',
+          backdropFilter: 'saturate(180%) blur(18px)', WebkitBackdropFilter: 'saturate(180%) blur(18px)',
+          boxShadow: NAV_SHADOW, padding: '10px 16px', boxSizing: 'border-box',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
+            {/* 品牌 */}
+            <div
+              onClick={() => { window.location.href = '/'; }}
+              onMouseEnter={() => setTitleHover(true)}
+              onMouseLeave={() => setTitleHover(false)}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flexShrink: 0 }}
+            >
+              <img src="/logo.png" alt="logo" style={{ width: 38, height: 38, borderRadius: 11, objectFit: 'cover', display: 'block' }} />
+              <span style={{
+                fontSize: 17, fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em',
+                color: titleHover ? '#0d74ce' : '#1c2024', transition: 'color 0.2s ease',
+              }}>甜甜发卡</span>
+            </div>
+            {/* 导航链接 */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {links.map((l) => {
+                const active = cur === l.href;
+                return (
+                  <a
+                    key={l.href + l.text}
+                    href={l.href}
+                    className={'tk-nav-link' + (active ? ' is-active' : '')}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 7,
+                      padding: '9px 14px', borderRadius: 999,
+                      fontSize: 13.5, fontWeight: 500, letterSpacing: '-0.01em',
+                      textDecoration: 'none', whiteSpace: 'nowrap', transition: 'all 0.2s ease',
+                    }}
+                  >
+                    {l.icon === 'cart' ? (
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                    ) : <NavIcon text={l.icon} />}
+                    {l.text}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 右侧主按钮（黑底胶囊） */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            {pText && (
+              <button
+                onClick={() => { window.location.href = pHref; }}
+                className="tk-btn-dark"
+                style={{
+                  height: 40, padding: '0 18px', borderRadius: 999,
+                  border: '1px solid #000', background: '#000', color: '#fff',
+                  fontSize: 13.5, fontWeight: 600, letterSpacing: '-0.01em',
+                  display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
+                  fontFamily: NAV_FONT, whiteSpace: 'nowrap',
+                }}
+              ><NavIcon text={pText} />{pText}</button>
+            )}
+          </div>
+        </div>
+      </nav>
+    );
+  }
+
+  /* ===== 手机端：保持原样不动 ===== */
   return (
     <nav style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
       background: 'transparent',
       fontFamily: NAV_FONT,
-      padding: isMobile ? '10px 14px 0' : '14px 22px 0',
+      padding: '10px 14px 0',
       boxSizing: 'border-box',
     }}>
       <div style={{
         maxWidth: 980, margin: '0 auto',
-        height: isMobile ? 56 : 62,
+        height: 56,
         background: 'rgba(255,255,255,0.88)',
         backdropFilter: 'saturate(180%) blur(20px)',
         WebkitBackdropFilter: 'saturate(180%) blur(20px)',
         border: '1px solid rgba(0,0,0,0.06)',
-        borderRadius: isMobile ? 22 : 30,
+        borderRadius: 22,
         boxShadow: '0 4px 24px rgba(0,0,0,0.06)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: isMobile ? '0 14px' : '0 18px',
+        padding: '0 14px',
         boxSizing: 'border-box',
       }}>
         {/* 左侧：logo + 站点标题 */}
@@ -60,11 +174,11 @@ export default function Navbar({
           onMouseLeave={() => setTitleHover(false)}
         >
           <img src="/logo.png" alt="logo" style={{
-            width: isMobile ? 24 : 26, height: isMobile ? 24 : 26,
+            width: 24, height: 24,
             borderRadius: 8, objectFit: 'cover', display: 'block',
           }} />
           <span style={{
-            fontSize: isMobile ? 14 : 16, fontWeight: 700, lineHeight: 1.2,
+            fontSize: 14, fontWeight: 700, lineHeight: 1.2,
             color: titleHover ? '#007AFF' : '#1D1D1F',
             letterSpacing: -0.4, transition: 'color 0.2s ease',
           }}>甜甜发卡</span>
@@ -76,7 +190,7 @@ export default function Navbar({
             <button
               onClick={() => { window.location.href = sHref; }}
               style={{
-                height: isMobile ? 34 : 36, padding: '0 16px', borderRadius: 980,
+                height: 34, padding: '0 16px', borderRadius: 980,
                 background: 'transparent', color: '#1D1D1F',
                 border: '1px solid rgba(0,0,0,0.18)',
                 fontSize: 13, fontWeight: 500, cursor: 'pointer',
@@ -94,7 +208,7 @@ export default function Navbar({
             <button
               onClick={() => { window.location.href = pHref; }}
               style={{
-                height: isMobile ? 34 : 36, padding: '0 18px', borderRadius: 980,
+                height: 34, padding: '0 18px', borderRadius: 980,
                 background: '#007AFF', color: '#fff', border: 'none',
                 fontSize: 13, fontWeight: 600, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',

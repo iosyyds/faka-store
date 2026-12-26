@@ -4,6 +4,21 @@ import Navbar from '@/components/Navbar';
 
 const API_BASE = 'https://api.puaaa.cn/api';
 
+// PC 端桌面风格配色
+const TK = {
+  bg: '#f0f0f3',
+  surface: '#ffffff',
+  black: '#000000',
+  text: '#1c2024',
+  muted: '#60646c',
+  mutedStrong: '#555860',
+  mutedSoft: '#b0b4ba',
+  link: '#0d74ce',
+  border: '#e0e1e6',
+  borderStrong: '#d9d9e0',
+  shadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)',
+};
+
 export default function Home() {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<{id: string, name: string, icon?: string}[]>([]);
@@ -25,6 +40,8 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [detail, setDetail] = useState<any>(null);
   const [openSection, setOpenSection] = useState('intro');
+  const [searchInput, setSearchInput] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [toast, setToast] = useState('');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -63,7 +80,13 @@ export default function Home() {
     }).catch(() => {});
   }, [loaded]);
 
-  const filteredProducts = Array.isArray(products) ? (activeCategory === 'all' ? products : products.filter(p => String(p?.category_id) === String(activeCategory))) : [];
+  const kw = keyword.trim().toLowerCase();
+  const filteredProducts = Array.isArray(products)
+    ? (activeCategory === 'all' ? products : products.filter(p => String(p?.category_id) === String(activeCategory)))
+        .filter((p: any) => !kw || String(p?.name || '').toLowerCase().includes(kw) || String(p?.description || '').toLowerCase().includes(kw))
+    : [];
+  const activeCat = Array.isArray(categories) ? categories.find((c: any) => String(c.id) === String(activeCategory)) : null;
+  const catalogTitle = activeCategory === 'all' ? '全部商品' : (activeCat?.name || '商品目录');
 
   const openBuy = (p: any) => {
     setSelectedProduct(p);
@@ -145,7 +168,7 @@ export default function Home() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#ffffff', color: '#1d1d1f', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif' }}>
+    <div style={{ minHeight: '100vh', background: isMobile ? '#ffffff' : '#f0f0f3', color: '#1d1d1f', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif' }}>
       {/* 微信提示 - AppStore 风格 */}
       {isWechat && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, animation: 'fadeIn 0.25s ease' }}>
@@ -194,11 +217,11 @@ export default function Home() {
 
       {/* 主内容 */}
       {!loaded ? (
-        <div style={{ maxWidth: 980, margin: '0 auto', padding: isMobile ? '82px 14px 32px' : '92px 22px 56px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+        <div style={{ maxWidth: isMobile ? 980 : 1360, margin: '0 auto', padding: isMobile ? '82px 14px 32px' : '92px 22px 56px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
           <div style={{ color: '#86868B', fontSize: 14 }}>加载中...</div>
         </div>
-      ) : (
-      <div style={{ maxWidth: 980, margin: '0 auto', padding: isMobile ? '82px 14px 32px' : '92px 22px 56px' }}>
+      ) : isMobile ? (
+      <div style={{ maxWidth: 980, margin: '0 auto', padding: '82px 14px 32px' }}>
         {/* Hero */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: isMobile ? 28 : 48, padding: isMobile ? '8px 0 0' : '16px 0 0' }}>
           {/* 背景淡蓝光晕 */}
@@ -298,6 +321,147 @@ export default function Home() {
           </div>
         )}
       </div>
+      ) : (
+      /* ===== PC 端：左侧分类 + 右侧商品目录 ===== */
+      <div style={{ width: 'min(1360px, calc(100% - 32px))', margin: '0 auto', padding: '92px 0 64px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(340px, 390px) minmax(0, 1fr)', gap: 24, alignItems: 'start' }}>
+          {/* 分类侧栏 */}
+          <aside style={{ position: 'sticky', top: 104, background: TK.surface, border: `1px solid ${TK.border}`, borderRadius: 24, boxShadow: TK.shadow }}>
+            <div style={{ padding: '22px 22px 16px', borderBottom: `1px solid ${TK.border}` }}>
+              <span style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: TK.muted }}>Categories</span>
+              <h2 style={{ margin: '6px 0 0', fontSize: 26, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1, color: TK.black }}>商品分类</h2>
+            </div>
+            <div style={{ padding: 14, display: 'grid', gap: 4, maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }}>
+              {[{ id: 'all', name: '全部商品' }, ...(Array.isArray(categories) ? categories : [])].map((cat: any) => {
+                const active = String(activeCategory) === String(cat.id);
+                const cnt = cat.id === 'all' ? products.length : products.filter((p: any) => String(p?.category_id) === String(cat.id)).length;
+                const isUrl = cat.icon && /^https?:\/\//i.test(cat.icon);
+                return (
+                  <button key={cat.id} onClick={() => setActiveCategory(String(cat.id))} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 10px', border: `1px solid ${active ? TK.borderStrong : 'transparent'}`, borderRadius: 999, background: active ? TK.surface : 'transparent', color: active ? TK.text : TK.mutedStrong, fontSize: 13.5, fontWeight: 500, textAlign: 'left', cursor: 'pointer', boxShadow: active ? TK.shadow : 'none', transition: 'all .2s ease', fontFamily: 'inherit' }}>
+                    <span style={{ width: 32, height: 32, flex: '0 0 32px', borderRadius: 10, background: active ? '#e8f3ff' : TK.bg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: TK.link, overflow: 'hidden' }}>
+                      {isUrl ? (
+                        <img src={cat.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      ) : cat.id === 'all' ? (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                      ) : (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.6 8 11 4.6-2.4 8-6 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
+                      )}
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.name}</span>
+                    <span style={{ flexShrink: 0, minWidth: 28, height: 22, padding: '0 8px', borderRadius: 999, background: TK.bg, color: TK.muted, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>{cnt}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* 商品目录 */}
+          <section style={{ alignSelf: 'start', background: TK.surface, border: `1px solid ${TK.border}`, borderRadius: 24, boxShadow: TK.shadow }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, padding: '22px 22px 16px', borderBottom: `1px solid ${TK.border}` }}>
+              <div style={{ minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: TK.muted }}>Catalog</span>
+                <h2 style={{ margin: '6px 0 0', fontSize: 26, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1, color: TK.black, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{catalogTitle}</h2>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 4, border: `1px solid ${TK.borderStrong}`, borderRadius: 999, background: TK.surface, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.65)', width: 'min(100%, 360px)', flexShrink: 0, boxSizing: 'border-box' }}>
+                <label style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, height: 38, padding: '0 0 0 14px' }}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={TK.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') setKeyword(searchInput.trim()); }} placeholder="搜索商品关键词" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 13.5, color: TK.text }} />
+                </label>
+                <button onClick={() => setKeyword(searchInput.trim())} className="tk-btn-dark" style={{ height: 34, padding: '0 15px', borderRadius: 999, border: 'none', background: TK.black, color: '#fff', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  搜索
+                </button>
+              </div>
+            </div>
+
+            <div style={{ padding: 22 }}>
+              <div style={{ border: `1px solid ${TK.border}`, borderRadius: 18, background: '#fcfcfd', overflow: 'hidden' }}>
+                {/* 表头 */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 108px 98px 118px', alignItems: 'center', padding: '14px 16px', background: 'rgba(240,240,243,0.6)', borderBottom: `1px solid ${TK.border}`, fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: TK.muted }}>
+                  <span>商品</span>
+                  <span style={{ textAlign: 'center' }}>价格</span>
+                  <span style={{ textAlign: 'center' }}>库存</span>
+                  <span />
+                </div>
+
+                {/* 商品行 */}
+                {filteredProducts.map((p: any) => {
+                  const isSoldOut = Number(p.stock) === 0;
+                  return (
+                    <div key={p.id} className="tk-row" onClick={() => { if (isSoldOut) showToast('该商品已缺货'); else openBuy(p); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 108px 98px 118px', alignItems: 'center', padding: '15px 16px', borderBottom: `1px solid ${TK.border}`, cursor: isSoldOut ? 'not-allowed' : 'pointer', opacity: isSoldOut ? 0.6 : 1, transition: 'background .2s ease' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                        <div style={{ width: 42, height: 42, flex: '0 0 42px', borderRadius: 14, border: `1px solid ${TK.border}`, background: TK.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                          {p.image ? (
+                            <img src={p.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          ) : (
+                            <svg width="30" height="30" viewBox="0 0 44 44">
+                              <defs>
+                                <linearGradient id={`p12g-${p.id}`} x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="0" stopColor="#0A84FF"/>
+                                  <stop offset="1" stopColor="#0066D6"/>
+                                </linearGradient>
+                              </defs>
+                              <rect x="2" y="4" width="40" height="36" rx="9" fill={`url(#p12g-${p.id})`}/>
+                              <circle cx="22" cy="9.5" r="1.8" fill="rgba(255,255,255,0.4)"/>
+                              <text x="22" y="25.5" textAnchor="middle" fontFamily="-apple-system, 'SF Pro Display', sans-serif" fontSize="13" fontWeight="800" fill="#ffffff">P12</text>
+                              <rect x="13" y="30" width="18" height="1.6" rx="0.8" fill="rgba(255,255,255,0.45)"/>
+                              <rect x="16" y="33.5" width="12" height="1.6" rx="0.8" fill="rgba(255,255,255,0.25)"/>
+                            </svg>
+                          )}
+                        </div>
+                        <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+                          <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14.5, fontWeight: 600, letterSpacing: '-0.02em', color: TK.text }}>{p.name}</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {p.tag_text && <span className={(p.tag_color || '').includes('gradient') ? 'tag-sweep' : ''} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: p.tag_color || '#FF9500', color: '#fff', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.02em' }}>{p.tag_text}</span>}
+                            {p.is_hot == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: 'rgba(255,149,0,0.14)', color: '#b25a00', fontSize: 10.5, fontWeight: 700 }}>热门</span>}
+                            {p.is_top == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: 'rgba(13,116,206,0.1)', color: TK.link, fontSize: 10.5, fontWeight: 700 }}>置顶</span>}
+                            <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: TK.bg, color: TK.muted, fontSize: 10.5, fontWeight: 600 }}>已售 {p.sales || 0}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: TK.black, letterSpacing: '-0.02em' }}>¥{Number(p.price)}</span>
+                        {p.original_price && Number(p.original_price) > Number(p.price) && (
+                          <span style={{ marginLeft: 5, fontSize: 11.5, color: TK.mutedSoft, textDecoration: 'line-through' }}>¥{Number(p.original_price)}</span>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'center', fontSize: 13.5, color: isSoldOut ? '#d92d20' : TK.muted, whiteSpace: 'nowrap' }}>{isSoldOut ? '缺货' : p.stock}</div>
+                      <div style={{ textAlign: 'right' }}>
+                        <button onClick={(e) => { e.stopPropagation(); if (isSoldOut) showToast('该商品已缺货'); else openBuy(p); }} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 34, padding: '0 14px', borderRadius: 999, border: 'none', background: isSoldOut ? TK.bg : TK.black, color: isSoldOut ? TK.mutedSoft : '#fff', fontSize: 12.5, fontWeight: 700, cursor: isSoldOut ? 'not-allowed' : 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                          {isSoldOut ? '缺货' : '购买'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {filteredProducts.length === 0 && (
+                  <div style={{ textAlign: 'center', padding: '56px 20px', color: TK.muted }}>
+                    <div style={{ marginBottom: 12, opacity: 0.45, display: 'flex', justifyContent: 'center' }}>
+                      <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={TK.muted} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                        <path d="m3.3 7 8.7 5 8.7-5"/>
+                        <path d="M12 22V12"/>
+                      </svg>
+                    </div>
+                    <div style={{ fontSize: 13.5 }}>{loadError || (keyword ? '没有找到相关商品' : '该分类暂无商品')}</div>
+                    {loadError && <button className="tk-btn-dark" onClick={() => window.location.reload()} style={{ marginTop: 14, padding: '9px 22px', borderRadius: 999, background: TK.black, color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>刷新重试</button>}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      )}
+
+      {/* PC 端悬浮联系按钮 */}
+      {!isMobile && (
+        <a href={site.customer_service || '/faq'} target={site.customer_service ? '_blank' : undefined} rel="noopener noreferrer" style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 90, height: 46, padding: '0 20px', borderRadius: 999, background: '#1e90ff', color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, textDecoration: 'none', boxShadow: '0 8px 24px rgba(30,144,255,0.35)', fontFamily: 'inherit' }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          联系我们
+        </a>
       )}
 
       {/* 页脚 - AppStore 风格 */}
