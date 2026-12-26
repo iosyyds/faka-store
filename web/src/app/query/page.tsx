@@ -154,7 +154,225 @@ export default function QueryPage() {
     return <div style={{ minHeight: '100vh', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: appleSubtext, fontSize: 14 }}>加载中...</div>;
   }
 
-  return (
+  /* ===== 电脑端：小优商店订单查询页（手机端保持原样） ===== */
+  if (!isMobile) {
+    const pcInputBase: React.CSSProperties = {
+      height: 46, border: '1px solid #d9d9e0', borderRadius: 14, background: '#ffffff',
+      color: '#1c2024', fontSize: 14, outline: 'none', boxSizing: 'border-box',
+      transition: 'border-color .2s ease, box-shadow .2s ease', fontFamily: 'inherit',
+    };
+    const focusOn = (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = '#2547d0'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(37,71,208,0.12)'; };
+    const focusOff = (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = '#d9d9e0'; e.currentTarget.style.boxShadow = 'none'; };
+    const panelStyle: React.CSSProperties = { border: '1px solid #e0e1e6', borderRadius: 24, background: '#ffffff', boxShadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)', marginBottom: 22 };
+    const emptyPanel: React.CSSProperties = { padding: 22, display: 'grid', placeItems: 'center', gap: 8, minHeight: 190, textAlign: 'center' };
+    return (
+      <div style={{ minHeight: '100vh', background: '#f0f0f3', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif', color: '#1c2024' }}>
+        <Navbar primaryText="返回首页" primaryHref="/" secondaryText="常见问题" secondaryHref="/faq" />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }
+          .tk-order-card:hover { border-color: #d9d9e0 !important; box-shadow: 0 6px 16px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.06); transform: translateY(-1px); }
+        `}</style>
+
+        <div style={{ width: 'min(960px, calc(100% - 32px))', margin: '0 auto', padding: '104px 0 64px' }}>
+          {/* 返回商品列表 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <a href="/" className="tk-pill-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 38, padding: '0 14px', border: '1px solid #e0e1e6', borderRadius: 999, background: '#ffffff', color: '#1c2024', fontSize: 13.4, fontWeight: 600, letterSpacing: '-0.02em', textDecoration: 'none', boxShadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)', boxSizing: 'border-box' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+              返回商品列表
+            </a>
+          </div>
+
+          {/* 页面标题 */}
+          <div style={{ padding: '14px 0 22px' }}>
+            <p style={{ margin: '0 0 12px', color: '#60646c', fontSize: 11.2, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1.4 }}>Order Lookup</p>
+            <h1 style={{ margin: 0, color: '#000000', fontSize: 'clamp(1.9rem, 4vw, 3.2rem)', fontWeight: 800, letterSpacing: '-0.06em', lineHeight: 1.05 }}>订单查询</h1>
+            <p style={{ margin: '14px 0 0', maxWidth: 760, color: '#60646c', fontSize: 15, lineHeight: 1.45 }}>输入下单手机号和验证码，查看你的购买记录。</p>
+          </div>
+
+          {/* 搜索面板 */}
+          <div style={panelStyle}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, padding: '22px 22px 16px', borderBottom: '1px solid #e0e1e6' }}>
+              <span style={{ color: '#60646c', fontSize: 11.2, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1.4 }}>Search</span>
+            </div>
+            <div style={{ padding: 22 }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <input type="tel" placeholder="请输入下单手机号" value={phone} maxLength={11} onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={(e) => e.key === 'Enter' && handleQuery()} onFocus={focusOn} onBlur={focusOff} style={{ ...pcInputBase, flex: 1, minWidth: 0, padding: '0 14px' }} />
+                <input type="text" placeholder="验证码" value={captchaInput} onChange={(e) => setCaptchaInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleQuery()} onFocus={focusOn} onBlur={focusOff} maxLength={4} style={{ ...pcInputBase, width: 112, flex: '0 0 112px', padding: '0 12px' }} />
+                {serverCaptcha ? (
+                  captchaErr ? (
+                    <div onClick={refreshCaptcha} style={{ width: 96, height: 46, borderRadius: 14, border: '1px solid #d9d9e0', background: '#f5f5f7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, lineHeight: 1.3 }}>
+                      <span style={{ fontSize: 10.5, color: '#60646c' }}>加载失败</span>
+                      <span style={{ fontSize: 10.5, color: '#0d74ce' }}>点击重试</span>
+                    </div>
+                  ) : (
+                    <img src={`${API_BASE}/captcha.php?t=${captchaToken}`} alt="验证码" onClick={refreshCaptcha} width={96} height={46} onError={() => setCaptchaErr(true)} onLoad={() => setCaptchaErr(false)} style={{ borderRadius: 14, cursor: 'pointer', border: '1px solid #d9d9e0', width: 96, height: 46, flexShrink: 0, boxSizing: 'border-box', objectFit: 'cover', background: '#f5f5f7' }} title="点击刷新" />
+                  )
+                ) : (
+                  <canvas ref={canvasRef} width={96} height={46} onClick={refreshCaptcha} style={{ borderRadius: 14, cursor: 'pointer', border: '1px solid #d9d9e0', width: 96, height: 46, flexShrink: 0, boxSizing: 'border-box', background: '#f5f5f7' }} title="点击刷新" />
+                )}
+                <button onClick={handleQuery} disabled={loading} className="tk-btn-dark" style={{ height: 46, padding: '0 20px', borderRadius: 999, border: '1px solid #000', background: '#000', color: '#ffffff', fontSize: 13.5, fontWeight: 600, letterSpacing: '-0.01em', display: 'inline-flex', alignItems: 'center', gap: 7, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, fontFamily: 'inherit', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  {loading ? '查询中...' : '查询订单'}
+                </button>
+              </div>
+              {err && (
+                <div style={{ marginTop: 14, padding: '10px 14px', background: 'rgba(255,59,48,0.08)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#d92d20" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                  <span style={{ fontSize: 13, color: '#d92d20', fontWeight: 500 }}>{err}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 查询中 */}
+          {loading && (
+            <div style={panelStyle}>
+              <div style={emptyPanel}>
+                <span style={{ width: 26, height: 26, borderRadius: '50%', border: '3px solid #e0e1e6', borderTopColor: '#1c2024', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+                <h3 style={{ margin: 0, color: '#000000', fontSize: 18, fontWeight: 700, letterSpacing: '-0.04em' }}>正在查询订单信息</h3>
+                <p style={{ margin: 0, color: '#60646c', fontSize: 14 }}>请稍候，系统正在拉取订单记录。</p>
+              </div>
+            </div>
+          )}
+
+          {/* 未找到 */}
+          {searched && !loading && !err && orders.length === 0 && (
+            <div style={panelStyle}>
+              <div style={emptyPanel}>
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#60646c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <h3 style={{ margin: 0, color: '#000000', fontSize: 18, fontWeight: 700, letterSpacing: '-0.04em' }}>未找到相关订单</h3>
+                <p style={{ margin: 0, maxWidth: 520, color: '#60646c', fontSize: 14 }}>请确认下单手机号是否正确，必要时可联系客服协助处理。</p>
+              </div>
+            </div>
+          )}
+
+          {/* 查询结果 */}
+          {searched && !loading && orders.length > 0 && (
+            <div style={{ ...panelStyle }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, padding: '22px 22px 16px', borderBottom: '1px solid #e0e1e6' }}>
+                <span style={{ color: '#60646c', fontSize: 11.2, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1.4 }}>Results</span>
+                <span style={{ fontSize: 12, color: '#60646c', background: '#f0f0f3', borderRadius: 999, padding: '3px 10px', fontWeight: 600, lineHeight: 1.4 }}>{orders.length} 笔订单</span>
+              </div>
+              <div style={{ padding: 22, display: 'grid', gap: 14 }}>
+                {orders.map((o) => {
+                  const st = statusMap[o.status] || { label: '-', color: '#60646c' };
+                  return (
+                    <div key={o.order_no} className="tk-order-card" onClick={() => openDetail(o)} style={{ padding: 20, border: '1px solid #e0e1e6', borderRadius: 20, background: '#fbfbfc', cursor: 'pointer', transition: 'all .2s ease' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid #e0e1e6' }}>
+                        <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifySelf: 'start', padding: '4px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: st.color + '1a', color: st.color }}>
+                            {o.status === 0 ? (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            ) : o.status === 1 ? (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                            ) : (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+                            )}
+                            {st.label}
+                          </span>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: '#1c2024', letterSpacing: '0.01em', wordBreak: 'break-all' }}>#<span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }}>{o.order_no}</span></div>
+                          <div style={{ fontSize: 12.5, color: '#60646c' }}>下单时间：<span style={{ color: '#1c2024' }}>{o.created_at}</span></div>
+                          <div style={{ fontSize: 12.5, color: '#60646c' }}>付款时间：<span style={{ color: '#1c2024' }}>{o.paid_at || '-'}</span></div>
+                        </div>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={{ fontSize: 11.5, color: '#60646c', marginBottom: 6 }}>订单金额</div>
+                          <div style={{ fontSize: 24, fontWeight: 800, color: '#000000', letterSpacing: '-0.04em', lineHeight: 1 }}><span style={{ fontSize: 14, fontWeight: 700, marginRight: 2 }}>¥</span>{parseFloat(o.total_amount || '0').toFixed(2)}</div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                        <div style={{ width: 54, height: 54, borderRadius: 14, border: '1px solid #e0e1e6', background: '#f0f0f3', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+                          <svg width="40" height="40" viewBox="0 0 44 44">
+                            <defs>
+                              <linearGradient id={`qp12-${o.order_no}`} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stopColor="#0A84FF"/>
+                                <stop offset="1" stopColor="#0066D6"/>
+                              </linearGradient>
+                            </defs>
+                            <rect x="2" y="4" width="40" height="36" rx="9" fill={`url(#qp12-${o.order_no})`}/>
+                            <circle cx="22" cy="9.5" r="1.8" fill="rgba(255,255,255,0.4)"/>
+                            <text x="22" y="25.5" textAnchor="middle" fontFamily="-apple-system, 'SF Pro Display', sans-serif" fontSize="13" fontWeight="800" fill="#ffffff">P12</text>
+                            <rect x="13" y="30" width="18" height="1.6" rx="0.8" fill="rgba(255,255,255,0.45)"/>
+                          </svg>
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 15, fontWeight: 700, color: '#1c2024', letterSpacing: '-0.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.product_name}</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 23, padding: '0 9px', borderRadius: 999, background: 'rgba(171,100,0,0.12)', color: '#8c5200', fontSize: 11.5, fontWeight: 700 }}>数量: {o.quantity}</span>
+                            {o.spec_name && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 23, padding: '0 9px', borderRadius: 999, background: 'rgba(13,116,206,0.1)', color: '#0d74ce', fontSize: 11.5, fontWeight: 700 }}>规格: {o.spec_name}</span>}
+                          </div>
+                        </div>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, fontWeight: 600, color: '#0d74ce', flexShrink: 0 }}>
+                          查看详情
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 订单详情弹窗 */}
+        {detail && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+            <div style={{ background: '#ffffff', borderRadius: 24, padding: '24px 26px', width: '100%', maxWidth: 480, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.22), 0 6px 16px rgba(0,0,0,0.08)', border: '1px solid #e0e1e6' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid #e0e1e6' }}>
+                <span style={{ fontWeight: 700, fontSize: 17, letterSpacing: '-0.02em' }}>{detail.product_name}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ padding: '5px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: (statusMap[detail.status]?.color || '#60646c') + '1a', color: statusMap[detail.status]?.color || '#60646c' }}>{statusMap[detail.status]?.label}</span>
+                  <button onClick={() => setDetail(null)} style={{ cursor: 'pointer', color: '#60646c', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: '#f0f0f3', border: 'none', padding: 0 }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div style={{ fontSize: 13, color: '#60646c', marginBottom: 6 }}>订单号：<span style={{ color: '#1c2024', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }}>{detail.order_no}</span></div>
+              <div style={{ fontSize: 13, color: '#60646c', marginBottom: 6 }}>数量：<span style={{ color: '#1c2024' }}>{detail.quantity}</span> · 金额：<span style={{ color: '#000', fontWeight: 700 }}>¥{detail.total_amount}</span></div>
+              <div style={{ fontSize: 13, color: '#60646c', marginBottom: 16 }}>下单时间：<span style={{ color: '#1c2024' }}>{detail.created_at}</span></div>
+
+              {detail.status === 1 && detailLoading && (
+                <div style={{ padding: '16px 14px', background: '#f0f0f3', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: '#60646c' }}>
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid #c7c7cc', borderTopColor: '#0d74ce', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+                  正在加载卡密...
+                </div>
+              )}
+
+              {detail.status === 1 && !detailLoading && Array.isArray(detail.cards) && detail.cards.length > 0 && (
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d74ce" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                    卡密 ({detail.cards.length}条)
+                  </div>
+                  {detail.cards.map((c, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: '#f0f0f3', borderRadius: 12, marginBottom: 8 }}>
+                      <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#000', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
+                      <span style={{ flex: 1, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 13, wordBreak: 'break-all', color: '#1c2024' }}>{c.content}</span>
+                      <button onClick={() => copy(c.content, i)} style={{ padding: '6px 14px', background: copiedIdx === i ? '#127b3c' : '#000', color: '#fff', border: 'none', borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0, transition: 'all .2s', minWidth: 56, fontFamily: 'inherit' }}>{copiedIdx === i ? '已复制' : '复制'}</button>
+                    </div>
+                  ))}
+                  {copiedIdx !== null && (
+                    <div style={{ marginTop: 8, padding: '10px 14px', background: 'rgba(18,123,60,0.08)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#127b3c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 6 9 17l-5-5"/></svg>
+                      <span style={{ fontSize: 13, color: '#127b3c', fontWeight: 600 }}>卡密已复制到剪贴板</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {detail.status === 0 && (
+                <div style={{ padding: '12px 14px', background: 'rgba(171,100,0,0.1)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8c5200" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <span style={{ fontSize: 13, color: '#8c5200', fontWeight: 600 }}>订单待支付，请尽快完成付款</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const mobileView = (
     <div style={{ minHeight: '100vh', background: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif', color: appleText }}>
       {/* 微信提示 */}
       {isWechat && (
@@ -335,4 +553,6 @@ export default function QueryPage() {
       </div>
     </div>
   );
+
+  return mobileView;
 }
