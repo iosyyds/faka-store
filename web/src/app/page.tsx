@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from '@/components/Navbar';
+import { softTagStyle, SOFT_BADGE } from '@/lib/tag';
 
 const API_BASE = 'https://api.puaaa.cn/api';
 
@@ -417,10 +418,10 @@ export default function Home() {
                         <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
                           <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14.5, fontWeight: 600, letterSpacing: '-0.02em', color: TK.text }}>{p.name}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                            {p.tag_text && <span className={(p.tag_color || '').includes('gradient') ? 'tag-sweep' : ''} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: p.tag_color || '#FF9500', color: '#fff', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.02em' }}>{p.tag_text}</span>}
-                            {p.is_hot == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: 'rgba(255,149,0,0.14)', color: '#b25a00', fontSize: 10.5, fontWeight: 700 }}>热门</span>}
-                            {p.is_top == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: 'rgba(13,116,206,0.1)', color: TK.link, fontSize: 10.5, fontWeight: 700 }}>置顶</span>}
-                            <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 21, padding: '0 8px', borderRadius: 999, background: TK.bg, color: TK.muted, fontSize: 10.5, fontWeight: 600 }}>已售 {p.sales || 0}</span>
+                            {p.tag_text && <span className={(p.tag_color || '').includes('gradient') ? 'tag-sweep' : ''} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 23, padding: '0 9px', borderRadius: 999, ...softTagStyle(p.tag_color), fontSize: 11, fontWeight: 700, letterSpacing: '0.02em' }}>{p.tag_text}</span>}
+                            {p.is_hot == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 23, padding: '0 9px', borderRadius: 999, ...SOFT_BADGE.orange, fontSize: 11, fontWeight: 700 }}>热门</span>}
+                            {p.is_top == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 23, padding: '0 9px', borderRadius: 999, ...SOFT_BADGE.blue, fontSize: 11, fontWeight: 700 }}>置顶</span>}
+                            <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 23, padding: '0 9px', borderRadius: 999, ...SOFT_BADGE.gray, fontSize: 11, fontWeight: 600 }}>已售 {p.sales || 0}</span>
                           </div>
                         </div>
                       </div>

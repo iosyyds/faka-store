@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import Navbar from '@/components/Navbar';
+import { softTagStyle, SOFT_BADGE } from '@/lib/tag';
 
 const API_BASE = 'https://api.puaaa.cn/api';
 
@@ -149,13 +150,13 @@ export default function ProductPage() {
   );
 
   const tagsRow = (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-      {product?.tag_text && <span className={(product.tag_color || '').includes('gradient') ? 'tag-sweep' : ''} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 22, padding: '0 9px', borderRadius: 999, background: product.tag_color || '#FF9500', color: '#fff', fontSize: 11, fontWeight: 700 }}>{product.tag_text}</span>}
-      {product?.is_hot == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 22, padding: '0 9px', borderRadius: 999, background: 'rgba(255,149,0,0.14)', color: '#b25a00', fontSize: 11, fontWeight: 700 }}>热门</span>}
-      {product?.is_top == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 22, padding: '0 9px', borderRadius: 999, background: 'rgba(13,116,206,0.1)', color: TK.link, fontSize: 11, fontWeight: 700 }}>置顶</span>}
-      <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: 22, padding: '0 9px', borderRadius: 999, background: TK.bg, color: TK.muted, fontSize: 11, fontWeight: 600 }}>库存 {product?.stock} 件</span>
-      <button onClick={shareProduct} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 22, padding: '0 9px', borderRadius: 999, border: `1px solid ${TK.border}`, background: '#fff', color: TK.mutedStrong, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = TK.bg; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}>
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      {product?.tag_text && <span className={(product.tag_color || '').includes('gradient') ? 'tag-sweep' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...softTagStyle(product.tag_color), fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>{product.tag_text}</span>}
+      {product?.is_hot == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.orange, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>热门</span>}
+      {product?.is_top == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.blue, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>置顶</span>}
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.green, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>库存 {product?.stock} 件</span>
+      <button onClick={shareProduct} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 28, padding: '0 11px', borderRadius: 999, border: 'none', ...SOFT_BADGE.blue, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1, cursor: 'pointer', fontFamily: 'inherit', transition: 'filter .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(0.96)'; }} onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; }}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
         分享
       </button>
     </div>
