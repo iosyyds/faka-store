@@ -2,20 +2,37 @@
 import { useEffect } from 'react';
 import { useLang, getLang, type Lang } from '@/lib/i18n';
 import { EN, JA, PATTERNS } from '@/lib/langDict';
+import { TW_MAP, TW_PHRASES, TW_CHAR_FROM, TW_CHAR_TO } from '@/lib/twDict';
 
-type ConvFn = (s: string) => string;
 // 原文记录（跨语言切换保留，避免把已译文误当原文）
 const originals = new WeakMap<Text, string>();
 const applied = new WeakMap<Text, string>();
 const origAttr = new WeakMap<Element, string>();
 const appliedAttr = new WeakMap<Element, string>();
-let twConv: ConvFn | null = null;
-let twLoading = false;
 
-function translateCore(core: string, lang: Lang, tw: ConvFn | null): string {
+// 单字繁简兜底表
+const TW_CHAR: Record<string, string> = {};
+for (let i = 0; i < TW_CHAR_FROM.length; i++) TW_CHAR[TW_CHAR_FROM[i]] = TW_CHAR_TO[i];
+
+/** 简体 → 繁體（静态数据，同步完成，无网络等待） */
+function toTW(s: string): string {
+  const hit = TW_MAP[s];
+  if (hit !== undefined) return hit;
+  if (!/[\u4e00-\u9fff]/.test(s)) return s;
+  let out = s;
+  for (let i = 0; i < TW_PHRASES.length; i++) {
+    const p = TW_PHRASES[i];
+    if (out.indexOf(p[0]) !== -1) out = out.split(p[0]).join(p[1]);
+  }
+  let res = '';
+  for (const ch of out) res += TW_CHAR[ch] ?? ch;
+  return res;
+}
+
+function translateCore(core: string, lang: Lang): string {
   if (!core) return core;
   if (lang === 'zh-cn') return core;
-  if (lang === 'zh-tw') return tw ? tw(core) : core;
+  if (lang === 'zh-tw') return toTW(core);
   const dict = lang === 'en' ? EN : JA;
   const hit = dict[core];
   if (hit !== undefined) return hit;
@@ -24,7 +41,6 @@ function translateCore(core: string, lang: Lang, tw: ConvFn | null): string {
   for (let i = 0; i < PATTERNS.length; i++) {
     const p = PATTERNS[i];
     if (p.re.test(core)) {
-      // 先翻译命中片段里的状态词（如 库存紧张）
       return core.replace(p.re, (m, ...groups) => {
         let repl = lang === 'en' ? p.en : p.ja;
         groups.forEach((g, idx) => {
@@ -42,13 +58,13 @@ function translateCore(core: string, lang: Lang, tw: ConvFn | null): string {
   return core;
 }
 
-function translateText(raw: string, lang: Lang, tw: ConvFn | null): string {
+function translateText(raw: string, lang: Lang): string {
   if (lang === 'zh-cn') return raw;
   const m = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
   if (!m) return raw;
   const core = m[2];
   if (!core) return raw;
-  const out = translateCore(core, lang, tw);
+  const out = translateCore(core, lang);
   return out === core ? raw : m[1] + out + m[3];
 }
 
@@ -66,9 +82,6 @@ export default function LangTranslator() {
 
     const apply = () => {
       if (cancelled || !document.body) return;
-      const tw = twConv;
-      // 繁體中文转换器尚未就绪时先不动 DOM，避免页面先闪回简体
-      if (activeLang === 'zh-tw' && !tw) return;
       applying = true;
       try {
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -90,11 +103,9 @@ export default function LangTranslator() {
               // React 更新了该节点内容
               orig = cur;
               originals.set(node, orig);
-            } else if (cur === orig && last !== undefined) {
-              // 外部恢复成原文（React 重渲染）
             }
           }
-          let out = translateText(orig, activeLang, tw);
+          let out = translateText(orig, activeLang);
           // 数字与量词被拆成相邻文本节点时（如 {n} 个问题），按前面的数字修正英文单复数
           if (activeLang === 'en' && out !== orig) {
             const prev = node.previousSibling;
@@ -113,7 +124,7 @@ export default function LangTranslator() {
             applied.set(node, cur);
           }
         }
-        // placeholder / title 属性
+        // placeholder 属性
         document.body.querySelectorAll('input[placeholder],textarea[placeholder]').forEach((el) => {
           const cur = el.getAttribute('placeholder') || '';
           let orig = origAttr.get(el);
@@ -127,7 +138,7 @@ export default function LangTranslator() {
               origAttr.set(el, orig);
             }
           }
-          const out = translateText(orig, activeLang, tw);
+          const out = translateText(orig, activeLang);
           if (cur !== out) {
             appliedAttr.set(el, out);
             el.setAttribute('placeholder', out);
@@ -136,9 +147,7 @@ export default function LangTranslator() {
       } finally {
         applying = false;
         // 首屏翻译完成后解除预隐藏（避免中文/英文切换时闪动）
-        try {
-          if (activeLang !== 'zh-tw' || twConv) document.documentElement.classList.remove('tk-i18n-pending');
-        } catch (e) {}
+        try { document.documentElement.classList.remove('tk-i18n-pending'); } catch (e) {}
       }
     };
 
@@ -159,31 +168,10 @@ export default function LangTranslator() {
       attributeFilter: ['placeholder'],
     });
 
-    let poll: ReturnType<typeof setInterval> | null = null;
-    if (activeLang === 'zh-tw' && !twConv) {
-      if (!twLoading) {
-        twLoading = true;
-        import('opencc-js/cn2t')
-          .then((mod) => {
-            try { twConv = mod.Converter({ from: 'cn', to: 'tw' }); } catch (e) { twConv = null; }
-          })
-          .catch(() => { twConv = null; })
-          .finally(() => { twLoading = false; schedule(); });
-      }
-      poll = setInterval(() => {
-        if (twConv) {
-          if (poll) clearInterval(poll);
-          poll = null;
-          schedule();
-        }
-      }, 200);
-    }
-
     return () => {
       cancelled = true;
       mo.disconnect();
       if (timer) clearTimeout(timer);
-      if (poll) clearInterval(poll);
     };
   }, [lang]);
 
