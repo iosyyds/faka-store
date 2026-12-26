@@ -9,6 +9,9 @@ const originals = new WeakMap<Text, string>();
 const applied = new WeakMap<Text, string>();
 const origAttr = new WeakMap<Element, string>();
 const appliedAttr = new WeakMap<Element, string>();
+// 被翻译改动过的节点/属性，切回简体时用于还原
+const touchedNodes = new Set<Text>();
+const touchedAttrs = new Set<Element>();
 
 // 单字繁简兜底表
 const TW_CHAR: Record<string, string> = {};
@@ -70,12 +73,63 @@ function translateText(raw: string, lang: Lang): string {
 
 const SKIP_SEL = 'script,style,noscript,textarea,code,pre,[data-i18n-skip]';
 
+/** 切回简体：只还原被翻译改动过的节点，React 后续写入的新内容不动 */
+function restoreAll() {
+  const clearPending = () => {
+    try { document.documentElement.classList.remove('tk-i18n-pending'); } catch (e) {}
+  };
+  try {
+    touchedNodes.forEach((node) => {
+      if (!node.isConnected) { touchedNodes.delete(node); return; }
+      const orig = originals.get(node);
+      const last = applied.get(node);
+      const cur = node.nodeValue || '';
+      if (orig === undefined) return;
+      if (last !== undefined && cur === last) {
+        if (cur !== orig) node.nodeValue = orig;
+        applied.set(node, orig);
+      } else if (cur !== orig) {
+        // 翻译后 React 写入的新内容，本身就是原文
+        originals.set(node, cur);
+        applied.set(node, cur);
+      } else {
+        applied.set(node, cur);
+      }
+    });
+    touchedAttrs.forEach((el) => {
+      if (!el.isConnected) { touchedAttrs.delete(el); return; }
+      const orig = origAttr.get(el);
+      const last = appliedAttr.get(el);
+      const cur = el.getAttribute('placeholder') || '';
+      if (orig === undefined) return;
+      if (last !== undefined && cur === last) {
+        if (cur !== orig) el.setAttribute('placeholder', orig);
+        appliedAttr.set(el, orig);
+      } else if (cur !== orig) {
+        origAttr.set(el, cur);
+        appliedAttr.set(el, cur);
+      }
+    });
+  } finally {
+    touchedNodes.clear();
+    touchedAttrs.clear();
+    clearPending();
+  }
+}
+
 export default function LangTranslator() {
   const lang = useLang();
 
   useEffect(() => {
     // 直接从本地存储读取当前语言：水合首帧 useLang 仍是服务端快照 zh-cn，不能拿它决定是否翻译/解除隐藏
     const activeLang: Lang = getLang();
+
+    // 简体中文：不做任何 DOM 翻译（避免干扰 React 后续对文本节点的更新），只还原之前翻译过的内容
+    if (activeLang === 'zh-cn') {
+      restoreAll();
+      return;
+    }
+
     let cancelled = false;
     let applying = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -99,8 +153,8 @@ export default function LangTranslator() {
             originals.set(node, orig);
           } else {
             const last = applied.get(node);
-            if (last !== undefined && cur !== last && cur !== orig) {
-              // React 更新了该节点内容
+            // React 写入了新内容（既不是译文也不是已知原文）→ 以当前内容为新原文
+            if (cur !== orig && (last === undefined || cur !== last)) {
               orig = cur;
               originals.set(node, orig);
             }
@@ -118,11 +172,10 @@ export default function LangTranslator() {
             }
           }
           if (cur !== out) {
-            applied.set(node, out);
             node.nodeValue = out;
-          } else if (applied.has(node)) {
-            applied.set(node, cur);
+            touchedNodes.add(node);
           }
+          applied.set(node, out);
         }
         // placeholder 属性
         document.body.querySelectorAll('input[placeholder],textarea[placeholder]').forEach((el) => {
@@ -133,16 +186,17 @@ export default function LangTranslator() {
             origAttr.set(el, orig);
           } else {
             const last = appliedAttr.get(el);
-            if (last !== undefined && cur !== last && cur !== orig) {
+            if (cur !== orig && (last === undefined || cur !== last)) {
               orig = cur;
               origAttr.set(el, orig);
             }
           }
           const out = translateText(orig, activeLang);
           if (cur !== out) {
-            appliedAttr.set(el, out);
             el.setAttribute('placeholder', out);
+            touchedAttrs.add(el);
           }
+          appliedAttr.set(el, out);
         });
       } finally {
         applying = false;
