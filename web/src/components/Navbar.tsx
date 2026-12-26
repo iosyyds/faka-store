@@ -1,17 +1,11 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import NoticeModal, { NoticeItem } from '@/components/NoticeModal';
+import { LANGS, useLang, setLang, type Lang } from '@/lib/i18n';
 
 const API_BASE = 'https://api.puaaa.cn/api';
 const NOTICE_READ_KEY = 'tk_notice_read_at';
 const NOTICE_COOLDOWN_MS = 60 * 60 * 1000; // 点击「我已阅读」后 1 小时内不再自动弹出
-
-const LANGS = [
-  { code: 'zh-cn', label: '简体中文', short: '简' },
-  { code: 'zh-tw', label: '繁體中文', short: '繁' },
-  { code: 'en', label: 'English', short: 'EN' },
-  { code: 'ja', label: '日本語', short: '日' },
-];
 
 const NAV_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
 
@@ -69,15 +63,8 @@ export default function Navbar({
   const noticeBootstrapRef = React.useRef(false);
   // 语言切换下拉（仅电脑端）
   const [langOpen, setLangOpen] = useState(false);
-  const [lang, setLang] = useState('zh-cn');
+  const lang = useLang();
   const langRef = React.useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('tk_lang');
-      if (saved && LANGS.some(l => l.code === saved)) setLang(saved);
-    } catch (e) {}
-  }, []);
 
   useEffect(() => {
     if (!langOpen) return;
@@ -90,13 +77,9 @@ export default function Navbar({
     return () => { document.removeEventListener('mousedown', onDocDown); window.removeEventListener('keydown', onKeyDown); };
   }, [langOpen]);
 
-  const chooseLang = (code: string) => {
-    setLang(code);
+  const chooseLang = (code: Lang) => {
     setLangOpen(false);
-    try {
-      localStorage.setItem('tk_lang', code);
-      document.documentElement.lang = code === 'zh-cn' ? 'zh-CN' : code === 'zh-tw' ? 'zh-TW' : code;
-    } catch (e) {}
+    setLang(code);
   };
 
   const fetchAnnouncements = (): Promise<NoticeItem[]> => {
@@ -185,6 +168,8 @@ export default function Navbar({
         >
           {l.icon === 'cart' ? (
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+          ) : l.icon === 'query' ? (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 17a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.9a2 2 0 0 1-1.69-.9l-.81-1.2a2 2 0 0 0-1.67-.9H8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2Z"/><path d="M2 8v11a2 2 0 0 0 2 2h14"/></svg>
           ) : <NavIcon text={l.icon} />}
           {l.text}
         </a>
@@ -251,6 +236,7 @@ export default function Navbar({
               aria-expanded={langOpen}
               aria-label="切换语言"
               title="语言"
+              data-i18n-skip
               style={{
                 height: 40, padding: '0 14px', borderRadius: 999,
                 border: `1px solid ${langOpen ? '#b0b4ba' : '#d9d9e0'}`,
@@ -265,7 +251,7 @@ export default function Navbar({
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#60646c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 1, flexShrink: 0, transform: langOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s ease' }}><path d="m6 9 6 6 6-6"/></svg>
             </button>
             {langOpen && (
-              <div role="listbox" aria-label="语言" style={{
+              <div role="listbox" aria-label="语言" data-i18n-skip style={{
                 position: 'absolute', top: 'calc(100% + 10px)', right: 0, minWidth: 172,
                 padding: 8, border: '1px solid #e0e1e6', borderRadius: 18, background: '#ffffff',
                 boxShadow: '0 16px 40px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.06)',

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import LangTranslator from "@/components/LangTranslator";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://qqqi.top"),
@@ -51,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
-      <body>{children}</body>
+      <body><LangTranslator />{children}</body>
     </html>
   );
 }
