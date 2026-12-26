@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import { softTagStyle, SOFT_BADGE } from '@/lib/tag';
 
@@ -20,6 +20,30 @@ const TK = {
   shadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)',
 };
 
+// 下单前逐条勾选确认（参考站「购买前请确认」三项）
+const CONFIRM_ITEMS = [
+  '已知晓卡密为虚拟商品，已阅读商品介绍，一经发货不支持退款换货',
+  '已知晓如遇官方风控/登录报错（未知错误、连接失败等），需按说明自行多次尝试，客服不予解答且不退款',
+  '已知晓下单需填对并牢记手机号，付款后未自动跳转请凭手机号自助查询订单',
+];
+
+/** 勾选方框（SVG，勾选态黑底白勾） */
+function CheckBox({ checked }: { checked: boolean }) {
+  return (
+    <span style={{
+      width: 20, height: 20, flex: '0 0 20px', marginTop: 1, borderRadius: 6,
+      border: checked ? '1.5px solid #000' : '1.5px solid #cfd3da',
+      background: checked ? '#000' : '#fff',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      transition: 'all .15s ease', boxSizing: 'border-box',
+    }}>
+      {checked && (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      )}
+    </span>
+  );
+}
+
 export default function ProductPage() {
   const [product, setProduct] = useState<any>(null);
   const [site, setSite] = useState<any>({});
@@ -30,12 +54,16 @@ export default function ProductPage() {
   const [quantity, setQuantity] = useState(1);
   const [contact, setContact] = useState('');
   const [ordering, setOrdering] = useState(false);
-  const [orderResult, setOrderResult] = useState<any>(null);
-  const [qrCode, setQrCode] = useState('');
-  const [polling, setPolling] = useState(false);
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [toast, setToast] = useState('');
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // 购买须知（进页逐条勾选）
+  const [noticeItems, setNoticeItems] = useState<string[]>([]);
+  const [noticeChecked, setNoticeChecked] = useState<boolean[]>([]);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  // 购买前请确认（点击立即购买后逐条勾选）
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmChecked, setConfirmChecked] = useState<boolean[]>(CONFIRM_ITEMS.map(() => false));
+  // 正在打开支付页面
+  const [openingPay, setOpeningPay] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -45,7 +73,8 @@ export default function ProductPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const pid = params.get('id') || '';
-    setIsMobile(window.innerWidth < 768);
+    const mobile = window.innerWidth < 768;
+    setIsMobile(mobile);
     setIsWechat(/MicroMessenger/i.test(navigator.userAgent));
     const handleResize = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', handleResize);
@@ -60,7 +89,15 @@ export default function ProductPage() {
       }).then(d => {
         if (d && d.code === 0 && d.data) {
           setProduct(d.data);
-          if (document && d.data.name) document.title = `${d.data.name} - ${site.site_name || '甜甜发卡'}`;
+          if (document && d.data.name) document.title = `${d.data.name} - 甜甜发卡`;
+          // 购买须知：按行拆成逐条勾选事项，PC 端进页强提示
+          const raw = String(d.data.purchase_notice || '').trim();
+          const items = raw ? raw.split(/\r?\n/).map((s: string) => s.replace(/^\s*(\d+[\.、\)．]|[-•·])\s*/, '').trim()).filter(Boolean) : [];
+          if (items.length > 0 && !mobile) {
+            setNoticeItems(items);
+            setNoticeChecked(items.map(() => false));
+            setNoticeOpen(true);
+          }
         } else {
           setNotFound(true);
         }
@@ -69,31 +106,19 @@ export default function ProductPage() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const pollOrder = (orderId: string) => {
-    let count = 0;
-    const timer = setInterval(() => {
-      count++;
-      if (count > 60) { clearInterval(timer); timerRef.current = null; setPolling(false); return; }
-      const url = `${API_BASE}/order_status.php?order_no=${orderId}&contact=${encodeURIComponent(contact)}`;
-      fetch(url).then(r => { if (!r.ok) throw new Error('fallback'); return r.json(); }).catch(() => {
-        // 后端尚未升级时回退旧接口，保证付款后仍能出卡密
-        return fetch(`${API_BASE}/order_query.php?order_no=${orderId}&contact=${encodeURIComponent(contact)}`).then(r => r.json());
-      }).then(data => {
-        const order = data.data || data.order || data;
-        if (order.status === 'paid' || order.status === 1 || order.status === 'success') {
-          clearInterval(timer);
-          timerRef.current = null;
-          setPolling(false);
-          setOrderResult((prev: any) => ({ ...prev, ...order, cards: Array.isArray(order.cards) ? order.cards : [] }));
-        }
-      }).catch(() => {});
-    }, 2000);
-    timerRef.current = timer;
-  };
-
+  // 点击「立即购买」：先弹出「购买前请确认」逐条勾选
   const handleBuy = () => {
     if (!contact.trim()) { showToast('请填写手机号'); return; }
+    if (String(contact).trim().length < 6) { showToast('请填写正确的手机号'); return; }
     if (!product) return;
+    setConfirmChecked(CONFIRM_ITEMS.map(() => false));
+    setConfirmOpen(true);
+  };
+
+  // 确认并继续付款：创单 → 打开支付页面
+  const createOrderAndPay = () => {
+    if (!product) return;
+    setConfirmOpen(false);
     setOrdering(true);
     fetch(`${API_BASE}/order_create.php`, {
       method: 'POST',
@@ -102,22 +127,22 @@ export default function ProductPage() {
     }).then(r => r.json()).then(data => {
       if (data.code === 0 || data.code === 200 || data.success) {
         const order = data.data || data.order || data;
-        setOrderResult(order);
-        if (order.qr_code || order.qrcode || order.code_url) {
-          setQrCode(order.qr_code || order.qrcode || order.code_url);
-        }
-        setPolling(true);
-        pollOrder(order.order_no || order.order_id || order.id);
+        const qr = order.qr_code || order.qrcode || order.code_url || '';
+        const orderNo = order.order_no || order.order_id || order.id || '';
+        try {
+          sessionStorage.setItem('tk_pay', JSON.stringify({
+            order_no: orderNo, qr, amount: Number(product.price * quantity).toFixed(2),
+            name: product.name, contact, quantity,
+          }));
+        } catch (e) {}
+        setOrdering(false);
+        setOpeningPay(true);
+        setTimeout(() => { window.location.href = `/pay?order_no=${encodeURIComponent(orderNo)}`; }, 1100);
       } else {
         showToast(data.msg || data.message || '下单失败');
+        setOrdering(false);
       }
-    }).catch(() => showToast('网络错误，请重试')).finally(() => setOrdering(false));
-  };
-
-  const copyCard = (text: string, idx: number) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => { setCopiedIdx(idx); setTimeout(() => setCopiedIdx(null), 1500); }).catch(() => {});
-    }
+    }).catch(() => { showToast('网络错误，请重试'); setOrdering(false); });
   };
 
   const shareProduct = () => {
@@ -130,7 +155,6 @@ export default function ProductPage() {
   };
 
   const isSoldOut = product ? Number(product.stock) === 0 : false;
-  const hasCards = Array.isArray(orderResult?.cards) && orderResult.cards.length > 0;
 
   /* ===== 商品缩略图 SVG（无图时的默认图标，SVG 不用 emoji） ===== */
   const thumbSvg = (size: number, gradId: string) => (
@@ -162,49 +186,8 @@ export default function ProductPage() {
     </div>
   );
 
-  /* ===== 购买区三态 ===== */
-  const buyPanel = !product ? null : hasCards ? (
-    /* 支付成功 */
-    <div>
-      <div style={{ width: 56, height: 56, margin: '0 0 14px', borderRadius: '50%', background: '#34C759', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-      </div>
-      <div style={{ fontSize: 18, fontWeight: 700, color: TK.text, marginBottom: 6 }}>支付成功</div>
-      <div style={{ fontSize: 13, color: TK.muted, marginBottom: 16 }}>卡密已自动发送，请妥善保管</div>
-      <div style={{ marginBottom: 16 }}>
-        {orderResult.cards.map((c: any, i: number) => (
-          <div key={i} style={{ padding: '10px 12px', background: TK.bg, borderRadius: 10, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12, fontFamily: 'monospace', color: TK.text, wordBreak: 'break-all', flex: 1 }}>{typeof c === 'string' ? c : c.content}</span>
-            <button onClick={() => copyCard(typeof c === 'string' ? c : c.content, i)} style={{ padding: '5px 12px', background: copiedIdx === i ? '#34C759' : TK.black, color: '#fff', border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}>{copiedIdx === i ? '已复制' : '复制'}</button>
-          </div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <a href="/" style={{ flex: 1, height: 44, borderRadius: 999, border: `1px solid ${TK.borderStrong}`, background: '#fff', color: TK.text, fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>返回商品列表</a>
-        <a href="/query" style={{ flex: 1, height: 44, borderRadius: 999, border: 'none', background: TK.black, color: '#fff', fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>订单查询</a>
-      </div>
-    </div>
-  ) : qrCode ? (
-    /* 支付中 */
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ width: 180, height: 180, margin: '0 auto 16px', padding: 12, background: '#fff', border: `1px solid ${TK.border}`, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrCode)}`} alt="支付二维码" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-      </div>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 16px', background: TK.bg, borderRadius: 980, fontSize: 13, color: TK.text, marginBottom: 12 }}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: TK.text }}></span>等待支付中...
-      </div>
-      <div style={{ fontSize: 13, color: TK.muted, marginBottom: 16 }}>订单号：{orderResult?.order_no || ''}</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: TK.black, marginBottom: 16, letterSpacing: '-0.02em' }}>¥{Number(product.price * quantity).toFixed(2)}</div>
-      <a href={qrCode} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '12px 28px', background: TK.black, color: '#fff', borderRadius: 999, fontSize: 14, fontWeight: 700, textDecoration: 'none', transition: 'all 0.2s ease' }} onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.97)'; }} onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}>
-        <img src="/alipay-icon.png" alt="支付宝" style={{ width: 20, height: 20, borderRadius: 5, objectFit: 'cover', display: 'block' }} />
-        打开支付宝支付
-      </a>
-      <div style={{ marginTop: 14 }}>
-        <a href="/" style={{ fontSize: 12.5, color: TK.muted, textDecoration: 'none' }}>返回商品列表</a>
-      </div>
-    </div>
-  ) : (
-    /* 购买表单 */
+  /* ===== 购买区 ===== */
+  const buyPanel = !product ? null : (
     <div>
       <div style={{ fontSize: isMobile ? 20 : 24, fontWeight: 750, color: TK.black, letterSpacing: '-0.03em', lineHeight: 1.25, wordBreak: 'break-word' }}>{product.name}</div>
       <div style={{ marginTop: 10 }}>{tagsRow}</div>
@@ -243,13 +226,16 @@ export default function ProductPage() {
         <span style={{ fontSize: 20, fontWeight: 800, color: TK.black, letterSpacing: '-0.02em' }}>¥{Number(product.price * quantity).toFixed(2)}</span>
       </div>
 
+      {/* 付款方式：浅灰容器 + 紧凑胶囊选项（不铺满整行） */}
       <div style={{ marginBottom: 18 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: TK.text, marginBottom: 8 }}>付款方式</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', border: `1.5px solid ${TK.black}`, borderRadius: 12, background: '#fff' }}>
-          <img src="/alipay-icon.png" alt="支付宝" style={{ width: 28, height: 28, borderRadius: 7, objectFit: 'cover', display: 'block', flexShrink: 0 }} />
-          <span style={{ fontSize: 13.5, fontWeight: 600, color: TK.text, flex: 1 }}>支付宝</span>
-          <div style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${TK.black}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: TK.black }}></div>
+        <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8, padding: 8, background: TK.bg, borderRadius: 16, maxWidth: '100%' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 14px 0 11px', borderRadius: 999, background: '#fff', border: `1.5px solid ${TK.black}`, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', boxSizing: 'border-box' }}>
+            <img src="/alipay-icon.png" alt="支付宝" style={{ width: 20, height: 20, borderRadius: 5, objectFit: 'cover', display: 'block', flexShrink: 0 }} />
+            <span style={{ fontSize: 13, fontWeight: 600, color: TK.text, whiteSpace: 'nowrap' }}>支付宝</span>
+            <span style={{ width: 15, height: 15, borderRadius: '50%', border: `1.5px solid ${TK.black}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: TK.black }}></span>
+            </span>
           </div>
         </div>
       </div>
@@ -294,6 +280,11 @@ export default function ProductPage() {
     );
   }
 
+  const noticeAllChecked = noticeChecked.length > 0 && noticeChecked.every(Boolean);
+  const noticeCount = noticeChecked.filter(Boolean).length;
+  const confirmAllChecked = confirmChecked.length > 0 && confirmChecked.every(Boolean);
+  const confirmCount = confirmChecked.filter(Boolean).length;
+
   return (
     <div style={{ minHeight: '100vh', background: TK.bg, color: TK.text, fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif' }}>
       <Navbar secondaryText="常见问题" secondaryHref="/faq" primaryText="订单查询" primaryHref="/query" />
@@ -319,9 +310,9 @@ export default function ProductPage() {
       )}
 
       <div style={{ width: 'min(1360px, calc(100% - 32px))', margin: '0 auto', padding: '92px 0 64px' }}>
-        {/* 返回商品列表 */}
-        <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 600, color: TK.muted, textDecoration: 'none', transition: 'color .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.color = TK.black; }} onMouseLeave={(e) => { e.currentTarget.style.color = TK.muted; }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        {/* 返回商品列表（白底胶囊按钮） */}
+        <a href="/" className="tk-pill-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 42, padding: '0 18px 0 14px', borderRadius: 999, background: '#fff', border: '1px solid rgba(224,225,230,0.9)', boxShadow: '0 4px 10px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.06)', color: TK.text, fontSize: 13.5, fontWeight: 700, letterSpacing: '-0.01em', textDecoration: 'none', transition: 'all .2s ease' }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
           返回商品列表
         </a>
 
@@ -388,6 +379,94 @@ export default function ProductPage() {
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
           联系我们
         </a>
+      )}
+
+      {/* ===== 购买须知（进页逐条勾选弹窗） ===== */}
+      {noticeOpen && noticeItems.length > 0 && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,0.48)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px 12px', boxSizing: 'border-box' }}>
+          <div style={{ width: 'min(560px, 100%)', maxHeight: '88vh', overflowY: 'auto', background: '#fff', borderRadius: 24, boxShadow: '0 24px 60px rgba(0,0,0,0.22)', animation: 'scaleIn 0.2s cubic-bezier(0.4, 0, 0.2, 1)' }}>
+            <div style={{ padding: '24px 26px 18px', borderBottom: '1px solid #eceef1' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.16em', color: '#8a8f98', textTransform: 'uppercase', marginBottom: 8 }}>Notice</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 21, fontWeight: 800, color: '#111', letterSpacing: '-0.03em', lineHeight: 1.2 }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+                <span>购买须知</span>
+              </div>
+              <div style={{ fontSize: 12.5, color: '#8a8f98', marginTop: 7 }}>{product?.name}</div>
+            </div>
+            <div style={{ padding: '18px 26px 4px' }}>
+              <div style={{ fontSize: 13.5, color: '#555860', marginBottom: 12 }}>请逐条勾选以下事项后继续查看</div>
+              {noticeItems.map((it, i) => {
+                const checked = !!noticeChecked[i];
+                return (
+                  <label key={i} onClick={() => setNoticeChecked(prev => prev.map((v, j) => j === i ? !v : v))} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 16px', border: checked ? '1px solid #1c2024' : '1px solid #e6e8ec', borderRadius: 14, marginBottom: 10, cursor: 'pointer', background: checked ? '#fafafa' : '#fff', transition: 'all .15s ease' }}>
+                    <CheckBox checked={checked} />
+                    <span style={{ fontSize: 13.5, lineHeight: 1.55, color: '#1c2024', wordBreak: 'break-word' }}>{it}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <div style={{ padding: '14px 26px 24px', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button onClick={() => { window.location.href = '/'; }} className="tk-pill-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 42, padding: '0 20px', borderRadius: 999, border: `1px solid ${TK.borderStrong}`, background: '#fff', color: TK.text, fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                暂不购买
+              </button>
+              <button disabled={!noticeAllChecked} onClick={() => setNoticeOpen(false)} className={noticeAllChecked ? 'tk-btn-dark' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 42, padding: '0 22px', borderRadius: 999, border: 'none', background: noticeAllChecked ? TK.black : '#6d7178', color: '#fff', fontSize: 13.5, fontWeight: 700, cursor: noticeAllChecked ? 'pointer' : 'not-allowed', fontFamily: 'inherit', transition: 'background .2s ease' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                我已阅读 ({noticeCount}/{noticeItems.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== 购买前请确认（点击立即购买后逐条勾选） ===== */}
+      {confirmOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 310, background: 'rgba(0,0,0,0.48)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px 12px', boxSizing: 'border-box' }}>
+          <div style={{ width: 'min(600px, 100%)', maxHeight: '88vh', overflowY: 'auto', background: '#fff', borderRadius: 24, boxShadow: '0 24px 60px rgba(0,0,0,0.22)', animation: 'scaleIn 0.2s cubic-bezier(0.4, 0, 0.2, 1)' }}>
+            <div style={{ padding: '24px 26px 18px', borderBottom: '1px solid #eceef1' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.16em', color: '#8a8f98', textTransform: 'uppercase', marginBottom: 8 }}>Confirm</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 21, fontWeight: 800, color: '#111', letterSpacing: '-0.03em', lineHeight: 1.2 }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+                <span>购买前请确认</span>
+              </div>
+              <div style={{ fontSize: 12.5, color: '#8a8f98', marginTop: 7 }}>{product?.name}</div>
+            </div>
+            <div style={{ padding: '18px 26px 4px' }}>
+              <div style={{ fontSize: 13.5, color: '#555860', marginBottom: 12 }}>请逐条勾选以下事项后继续付款</div>
+              {CONFIRM_ITEMS.map((it, i) => {
+                const checked = !!confirmChecked[i];
+                return (
+                  <label key={i} onClick={() => setConfirmChecked(prev => prev.map((v, j) => j === i ? !v : v))} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 16px', border: checked ? '1px solid #1c2024' : '1px solid #e6e8ec', borderRadius: 14, marginBottom: 10, cursor: 'pointer', background: checked ? '#fafafa' : '#fff', transition: 'all .15s ease' }}>
+                    <CheckBox checked={checked} />
+                    <span style={{ fontSize: 13.5, lineHeight: 1.55, color: '#1c2024', wordBreak: 'break-word' }}>{it}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <div style={{ padding: '14px 26px 24px', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button onClick={() => setConfirmOpen(false)} className="tk-pill-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 42, padding: '0 20px', borderRadius: 999, border: `1px solid ${TK.borderStrong}`, background: '#fff', color: TK.text, fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                暂不付款
+              </button>
+              <button disabled={!confirmAllChecked || ordering} onClick={createOrderAndPay} className={confirmAllChecked ? 'tk-btn-dark' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 42, padding: '0 22px', borderRadius: 999, border: 'none', background: confirmAllChecked ? TK.black : '#6d7178', color: '#fff', fontSize: 13.5, fontWeight: 700, cursor: confirmAllChecked ? 'pointer' : 'not-allowed', fontFamily: 'inherit', transition: 'background .2s ease' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                {ordering ? '正在创建订单...' : `确认并继续付款 (${confirmCount}/${CONFIRM_ITEMS.length})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== 正在打开支付页面 ===== */}
+      {openingPay && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 400, background: 'rgba(244,245,248,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ position: 'relative', width: 'min(400px, 100%)', background: '#fff', borderRadius: 20, padding: '40px 28px 34px', textAlign: 'center', boxShadow: '0 18px 50px rgba(15,23,42,0.12), 0 2px 6px rgba(15,23,42,0.05)', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: 'linear-gradient(90deg, #1e6bff, #4f8cff)' }} />
+            <div style={{ width: 46, height: 46, margin: '6px auto 20px', borderRadius: '50%', border: '3.5px solid #e6e9f0', borderTopColor: '#0b63f6', animation: 'tkSpin 0.9s linear infinite' }} />
+            <div style={{ fontSize: 19, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em', marginBottom: 8 }}>正在打开支付页面</div>
+            <div style={{ fontSize: 13, color: '#7a808a' }}>正在安全前往支付网关，请稍候...</div>
+          </div>
+        </div>
       )}
 
       {/* Toast 提示 */}

@@ -58,3 +58,9 @@ input, textarea, select { font-family: inherit; font-size: 16px; }
 .tk-nav-link:hover { color: #1c2024; background: #ffffff; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
 .tk-nav-link.is-active { color: #1c2024; background: #ffffff; box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07); }
 .tk-cat-link:hover { background: #f5f5f7; }
+
+/* 商品详情页：白底胶囊按钮 / 支付加载旋转 */
+.tk-pill-btn { transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }
+.tk-pill-btn:hover { background: #fafafa !important; box-shadow: 0 6px 16px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.06) !important; }
+.tk-pill-btn:active { transform: scale(0.975); }
+@keyframes tkSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
