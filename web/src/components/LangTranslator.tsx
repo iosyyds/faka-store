@@ -1,5 +1,6 @@
 'use client';
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { useLang, getLang, type Lang } from '@/lib/i18n';
 import { EN, JA, PATTERNS } from '@/lib/langDict';
 import { TW_MAP, TW_PHRASES, TW_CHAR_FROM, TW_CHAR_TO } from '@/lib/twDict';
@@ -119,6 +120,17 @@ function restoreAll() {
 
 export default function LangTranslator() {
   const lang = useLang();
+  const pathname = usePathname();
+
+  // 客户端路由切换（非简体）：先隐藏正文，等新页面文本翻译完成后再显示，避免源语言闪一下
+  useEffect(() => {
+    if (getLang() === 'zh-cn') return;
+    try { document.documentElement.classList.add('tk-i18n-pending'); } catch (e) {}
+    const t = setTimeout(() => {
+      try { document.documentElement.classList.remove('tk-i18n-pending'); } catch (e) {}
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [pathname]);
 
   useEffect(() => {
     // 直接从本地存储读取当前语言：水合首帧 useLang 仍是服务端快照 zh-cn，不能拿它决定是否翻译/解除隐藏

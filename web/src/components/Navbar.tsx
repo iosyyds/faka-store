@@ -1,7 +1,9 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import NoticeModal, { NoticeItem } from '@/components/NoticeModal';
-import { LANGS, useLang, setLang, type Lang } from '@/lib/i18n';
+import { LANGS, useLang, getLang, setLang, type Lang } from '@/lib/i18n';
 
 const API_BASE = 'https://api.puaaa.cn/api';
 const NOTICE_READ_KEY = 'tk_notice_read_at';
@@ -55,7 +57,8 @@ export default function Navbar({
 }: NavbarProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [titleHover, setTitleHover] = useState(false);
-  const [pathname, setPathname] = useState('/');
+  // 直接读取当前路由：首帧就是正确的高亮项，避免先高亮「购物」再跳到实际页面的闪动
+  const pathname = usePathname() || '/';
   // 公告弹窗（仅电脑端；手机端保持原样）
   const [annItems, setAnnItems] = useState<NoticeItem[]>([]);
   const [annLoaded, setAnnLoaded] = useState(false);
@@ -92,7 +95,6 @@ export default function Navbar({
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
     check();
-    setPathname((window.location.pathname || '/').replace(/\/index\.html$/, '/') || '/');
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
@@ -149,15 +151,27 @@ export default function Navbar({
     const rightLinks: { text: string; href: string; icon: string; match: string[] }[] = [
       { text: '常见问题', href: '/faq', icon: 'faq', match: ['/faq'] },
     ];
-    const cur = pathname === '' ? '/' : pathname.replace(/\/+$/, '') || '/';
+    const norm = (pathname || '/').replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+    const cur = norm === '' ? '/' : norm.replace(/\/+$/, '') || '/';
     const isLinkActive = (m: string[]) => m.includes(cur);
     const curLang = LANGS.find(l => l.code === lang) || LANGS[0];
+    // 站内切换用 Next Link（客户端路由，不整页刷新）；非简体时先隐藏正文，待新页面翻译完再显示，避免中文闪一下
+    const markNav = () => {
+      try {
+        if (getLang() !== 'zh-cn') {
+          const d = document.documentElement;
+          d.classList.add('tk-i18n-pending');
+          setTimeout(() => d.classList.remove('tk-i18n-pending'), 2500);
+        }
+      } catch (e) {}
+    };
     const renderLink = (l: { text: string; href: string; icon: string; match: string[] }) => {
       const active = isLinkActive(l.match);
       return (
-        <a
+        <Link
           key={l.href + l.text}
           href={l.href}
+          onClick={markNav}
           className={'tk-nav-link' + (active ? ' is-active' : '')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -172,7 +186,7 @@ export default function Navbar({
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 17a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.9a2 2 0 0 1-1.69-.9l-.81-1.2a2 2 0 0 0-1.67-.9H8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2Z"/><path d="M2 8v11a2 2 0 0 0 2 2h14"/></svg>
           ) : <NavIcon text={l.icon} />}
           {l.text}
-        </a>
+        </Link>
       );
     };
 
@@ -192,9 +206,10 @@ export default function Navbar({
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
             {/* 品牌：圆形 Logo + 渐隐下划线（同参考站） */}
-            <div
+            <Link
+              href="/"
+              onClick={markNav}
               className="tk-brand"
-              onClick={() => { window.location.href = '/'; }}
               onMouseEnter={() => setTitleHover(true)}
               onMouseLeave={() => setTitleHover(false)}
             >
@@ -202,7 +217,7 @@ export default function Navbar({
               <span className="tk-brand-chip">
                 <span className="tk-brand-name" style={{ color: titleHover ? '#0d74ce' : '#1c2024' }}>甜甜发卡</span>
               </span>
-            </div>
+            </Link>
             {/* 导航链接：购物 / 订单查询 / 公告 / 常见问题 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {leftLinks.map(renderLink)}

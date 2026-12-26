@@ -52,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: "(function(){try{var l=localStorage.getItem('tk_lang');if(l&&l!=='zh-cn'){var d=document.documentElement;d.classList.add('tk-i18n-pending');setTimeout(function(){d.classList.remove('tk-i18n-pending')},8000);}}catch(e){}})();" }} />
         <noscript><style>{`html.tk-i18n-pending body{visibility:visible !important;}`}</style></noscript>
+        <script dangerouslySetInnerHTML={{ __html: "(function(){try{window.addEventListener('load',function(){setTimeout(function(){var m=document.querySelector('meta[name=\"tk-build\"]');if(!m||!m.content)return;fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(!d||!d.v||d.v===m.content)return;var k='tk_ver_reload';try{if(sessionStorage.getItem(k)===d.v)return;sessionStorage.setItem(k,d.v)}catch(e){}var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString())}).catch(function(){})},600)});}catch(e){}})();" }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
       <body><LangTranslator />{children}</body>
