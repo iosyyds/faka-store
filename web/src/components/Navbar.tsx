@@ -1,5 +1,10 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import NoticeModal, { NoticeItem } from '@/components/NoticeModal';
+
+const API_BASE = 'https://api.puaaa.cn/api';
+const NOTICE_READ_KEY = 'tk_notice_read_at';
+const NOTICE_COOLDOWN_MS = 60 * 60 * 1000; // 点击「我已阅读」后 1 小时内不再自动弹出
 
 const NAV_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
 
@@ -50,11 +55,18 @@ export default function Navbar({
   const [isMobile, setIsMobile] = useState(false);
   const [titleHover, setTitleHover] = useState(false);
   const [pathname, setPathname] = useState('/');
+  // 公告弹窗（仅电脑端；手机端保持原样）
+  const [annItems, setAnnItems] = useState<NoticeItem[]>([]);
+  const [annLoaded, setAnnLoaded] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const noticeBootstrapRef = React.useRef(false);
 
-  const pText = primaryText ?? buttonText ?? '';
-  const pHref = primaryHref ?? buttonHref ?? '/';
-  const sText = secondaryText ?? '';
-  const sHref = secondaryHref ?? '/';
+  const fetchAnnouncements = (): Promise<NoticeItem[]> => {
+    return fetch(`${API_BASE}/announcements.php`).then(r => r.json()).then(d => {
+      const list = Array.isArray(d?.data) ? d.data : (Array.isArray(d) ? d : []);
+      return list.filter((x: any) => x && (x.content || x.title)) as NoticeItem[];
+    }).catch(() => [] as NoticeItem[]);
+  };
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -64,6 +76,48 @@ export default function Navbar({
     return () => window.removeEventListener('resize', check);
   }, []);
 
+  // 电脑端首页：拉取公告，未在 1 小时冷却期内则自动弹窗
+  useEffect(() => {
+    if (annLoaded || noticeBootstrapRef.current) return;
+    if (window.innerWidth < 768) return;
+    noticeBootstrapRef.current = true;
+    const curPath = (window.location.pathname || '/').replace(/\/index\.html$/, '/') || '/';
+    fetchAnnouncements().then(list => {
+      setAnnItems(list);
+      setAnnLoaded(true);
+      if (curPath === '/' && list.length > 0) {
+        let last = 0;
+        try { last = Number(localStorage.getItem(NOTICE_READ_KEY) || 0); } catch (e) {}
+        if (!last || Date.now() - last > NOTICE_COOLDOWN_MS) {
+          setTimeout(() => setNoticeOpen(true), 500);
+        }
+      }
+    });
+  }, [annLoaded]);
+
+  const openNotice = () => {
+    if (annItems.length > 0) { setNoticeOpen(true); return; }
+    // 暂无公告：重新拉一次，仍为空则给出空态提示
+    fetchAnnouncements().then(list => {
+      setAnnItems(list.length > 0 ? list : [{ id: 'empty', title: '暂无公告', content: '当前还没有发布公告，敬请期待。' }]);
+      setNoticeOpen(true);
+    });
+  };
+  const closeNotice = () => setNoticeOpen(false);
+  const readNotice = () => {
+    try { localStorage.setItem(NOTICE_READ_KEY, String(Date.now())); } catch (e) {}
+    setNoticeOpen(false);
+  };
+
+  const noticeModal = noticeOpen ? (
+    <NoticeModal items={annItems} onClose={closeNotice} onRead={readNotice} />
+  ) : null;
+
+  const pText = primaryText ?? buttonText ?? '';
+  const pHref = primaryHref ?? buttonHref ?? '/';
+  const sText = secondaryText ?? '';
+  const sHref = secondaryHref ?? '/';
+
   /* ===== 电脑端：小优商店风格胶囊导航 ===== */
   if (!isMobile) {
     const links: { text: string; href: string; icon: string }[] = [{ text: '购物', href: '/', icon: 'cart' }];
@@ -71,6 +125,7 @@ export default function Navbar({
     const cur = pathname === '' ? '/' : pathname;
 
     return (
+      <>
       <nav style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
         padding: '14px 0 0', boxSizing: 'border-box', fontFamily: NAV_FONT,
@@ -120,6 +175,22 @@ export default function Navbar({
                   </a>
                 );
               })}
+              {/* 公告 */}
+              <button
+                type="button"
+                onClick={openNotice}
+                className="tk-nav-link"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 7,
+                  padding: '9px 14px', borderRadius: 999, border: 'none', background: 'transparent',
+                  fontSize: 13.5, fontWeight: 500, letterSpacing: '-0.01em',
+                  whiteSpace: 'nowrap', transition: 'all 0.2s ease', cursor: 'pointer',
+                  fontFamily: NAV_FONT,
+                }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                公告
+              </button>
             </div>
           </div>
 
@@ -141,6 +212,8 @@ export default function Navbar({
           </div>
         </div>
       </nav>
+      {noticeModal}
+      </>
     );
   }
 
