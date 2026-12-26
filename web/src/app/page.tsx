@@ -89,6 +89,11 @@ export default function Home() {
   const catalogTitle = activeCategory === 'all' ? '全部商品' : (activeCat?.name || '商品目录');
 
   const openBuy = (p: any) => {
+    // PC 端：跳转到商品详情页；手机端：保持弹窗
+    if (!isMobile) {
+      window.location.href = `/product?id=${p.id}`;
+      return;
+    }
     setSelectedProduct(p);
     setQuantity(1);
     setContact('');
