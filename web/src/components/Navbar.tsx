@@ -191,18 +191,17 @@ export default function Navbar({
           boxShadow: NAV_SHADOW, padding: '10px 16px', boxSizing: 'border-box',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
-            {/* 品牌 */}
+            {/* 品牌：圆形 Logo + 渐隐下划线（同参考站） */}
             <div
+              className="tk-brand"
               onClick={() => { window.location.href = '/'; }}
               onMouseEnter={() => setTitleHover(true)}
               onMouseLeave={() => setTitleHover(false)}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flexShrink: 0 }}
             >
-              <img src="/logo.png" alt="logo" style={{ width: 38, height: 38, borderRadius: 11, objectFit: 'cover', display: 'block' }} />
-              <span style={{
-                fontSize: 17, fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em',
-                color: titleHover ? '#0d74ce' : '#1c2024', transition: 'color 0.2s ease',
-              }}>甜甜发卡</span>
+              <img src="/logo.png" alt="logo" className="tk-brand-mark" />
+              <span className="tk-brand-chip">
+                <span className="tk-brand-name" style={{ color: titleHover ? '#0d74ce' : '#1c2024' }}>甜甜发卡</span>
+              </span>
             </div>
             {/* 导航链接：购物 / 订单查询 / 公告 / 常见问题 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
