@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { useLang, type Lang } from '@/lib/i18n';
+import { useLang, getLang, type Lang } from '@/lib/i18n';
 import { EN, JA, PATTERNS } from '@/lib/langDict';
 
 type ConvFn = (s: string) => string;
@@ -58,6 +58,8 @@ export default function LangTranslator() {
   const lang = useLang();
 
   useEffect(() => {
+    // 直接从本地存储读取当前语言：水合首帧 useLang 仍是服务端快照 zh-cn，不能拿它决定是否翻译/解除隐藏
+    const activeLang: Lang = getLang();
     let cancelled = false;
     let applying = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -65,6 +67,8 @@ export default function LangTranslator() {
     const apply = () => {
       if (cancelled || !document.body) return;
       const tw = twConv;
+      // 繁體中文转换器尚未就绪时先不动 DOM，避免页面先闪回简体
+      if (activeLang === 'zh-tw' && !tw) return;
       applying = true;
       try {
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -90,9 +94,9 @@ export default function LangTranslator() {
               // 外部恢复成原文（React 重渲染）
             }
           }
-          let out = translateText(orig, lang, tw);
+          let out = translateText(orig, activeLang, tw);
           // 数字与量词被拆成相邻文本节点时（如 {n} 个问题），按前面的数字修正英文单复数
-          if (lang === 'en' && out !== orig) {
+          if (activeLang === 'en' && out !== orig) {
             const prev = node.previousSibling;
             const prevTxt = prev && prev.nodeType === 3 ? (prev.nodeValue || '').trim() : '';
             const core = orig.trim();
@@ -123,7 +127,7 @@ export default function LangTranslator() {
               origAttr.set(el, orig);
             }
           }
-          const out = translateText(orig, lang, tw);
+          const out = translateText(orig, activeLang, tw);
           if (cur !== out) {
             appliedAttr.set(el, out);
             el.setAttribute('placeholder', out);
@@ -131,6 +135,10 @@ export default function LangTranslator() {
         });
       } finally {
         applying = false;
+        // 首屏翻译完成后解除预隐藏（避免中文/英文切换时闪动）
+        try {
+          if (activeLang !== 'zh-tw' || twConv) document.documentElement.classList.remove('tk-i18n-pending');
+        } catch (e) {}
       }
     };
 
@@ -152,7 +160,7 @@ export default function LangTranslator() {
     });
 
     let poll: ReturnType<typeof setInterval> | null = null;
-    if (lang === 'zh-tw' && !twConv) {
+    if (activeLang === 'zh-tw' && !twConv) {
       if (!twLoading) {
         twLoading = true;
         import('opencc-js/cn2t')

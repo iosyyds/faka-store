@@ -84,3 +84,7 @@ input, textarea, select { font-family: inherit; font-size: 16px; }
 .tk-notice-body img { max-width: 100%; height: auto; border-radius: 10px; }
 .tk-notice-body ul, .tk-notice-body ol { margin: 0 0 10px; padding-left: 1.4em; }
 .tk-notice-body li { margin: 4px 0; }
+
+/* 非简体语言首屏：翻译完成前先隐藏，避免中文原文闪动 */
+html.tk-i18n-pending { background: #f5f5f7; }
+html.tk-i18n-pending body { visibility: hidden !important; }
