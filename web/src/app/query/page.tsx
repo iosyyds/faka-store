@@ -47,6 +47,8 @@ export default function QueryPage() {
   const [detail, setDetail] = useState<OrderInfo | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedOrderNo, setCopiedOrderNo] = useState(false);
 
   useEffect(() => {
     setLoaded(true);
@@ -54,6 +56,10 @@ export default function QueryPage() {
     setIsWechat(/MicroMessenger/i.test(navigator.userAgent));
     setCaptchaToken(makeToken());
     setCaptchaText(genCaptchaText());
+    try {
+      const prefill = new URLSearchParams(window.location.search).get('contact') || '';
+      if (/^1\d{10}$/.test(prefill)) setPhone(prefill);
+    } catch (e) {}
     // 探测后端是否已升级（captcha.php 返回 svg 才算升级），未升级则回退本地验证码
     fetch(`${API_BASE}/captcha.php?t=probe${makeToken()}`, { cache: 'no-store' }).then(r => {
       const ct = (r.headers.get('content-type') || '').toLowerCase();
@@ -121,6 +127,9 @@ export default function QueryPage() {
 
   async function openDetail(o: OrderInfo) {
     setDetail(o);
+    setCopiedIdx(null);
+    setCopiedAll(false);
+    setCopiedOrderNo(false);
     if (!serverCaptcha) return;
     if (o.status !== 1 || !qtoken) return;
     setDetailLoading(true);
@@ -139,6 +148,37 @@ export default function QueryPage() {
       setCopiedIdx(idx);
       setTimeout(() => setCopiedIdx(null), 1500);
     }).catch(() => {});
+  }
+
+  function copyOrderNo() {
+    if (!detail) return;
+    navigator.clipboard?.writeText(detail.order_no).then(() => {
+      setCopiedOrderNo(true);
+      setTimeout(() => setCopiedOrderNo(false), 1500);
+    }).catch(() => {});
+  }
+
+  function copyAllCards() {
+    if (!detail || !Array.isArray(detail.cards) || detail.cards.length === 0) return;
+    const text = detail.cards.map((c) => c.content).join('\n');
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedAll(true);
+      setTimeout(() => setCopiedAll(false), 1800);
+    }).catch(() => {});
+  }
+
+  function downloadCards() {
+    if (!detail || !Array.isArray(detail.cards) || detail.cards.length === 0) return;
+    const text = detail.cards.map((c) => c.content).join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${detail.order_no}-卡密.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const statusMap: Record<number, { label: string; color: string }> = {
@@ -325,7 +365,13 @@ export default function QueryPage() {
                   </button>
                 </div>
               </div>
-              <div style={{ fontSize: 13, color: '#60646c', marginBottom: 6 }}>订单号：<span style={{ color: '#1c2024', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }}>{detail.order_no}</span></div>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 13, color: '#60646c', marginBottom: 6 }}>
+                <span>订单号：<span style={{ color: '#1c2024', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }}>{detail.order_no}</span></span>
+                <button onClick={copyOrderNo} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 9px', borderRadius: 999, border: '1px solid #e0e1e6', background: '#fff', color: copiedOrderNo ? '#127b3c' : '#1c2024', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  {copiedOrderNo ? '已复制' : '复制'}
+                </button>
+              </div>
+              {detail.spec_name && <div style={{ fontSize: 13, color: '#60646c', marginBottom: 6 }}>{`规格: ${detail.spec_name}`}</div>}
               <div style={{ fontSize: 13, color: '#60646c', marginBottom: 6 }}>数量：<span style={{ color: '#1c2024' }}>{detail.quantity}</span> · 金额：<span style={{ color: '#000', fontWeight: 700 }}>¥{detail.total_amount}</span></div>
               <div style={{ fontSize: 13, color: '#60646c', marginBottom: 16 }}>下单时间：<span style={{ color: '#1c2024' }}>{detail.created_at}</span></div>
 
@@ -338,9 +384,21 @@ export default function QueryPage() {
 
               {detail.status === 1 && !detailLoading && Array.isArray(detail.cards) && detail.cards.length > 0 && (
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d74ce" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
-                    卡密 ({detail.cards.length}条)
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d74ce" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+                      卡密 ({detail.cards.length}条)
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <button onClick={copyAllCards} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 32, padding: '0 12px', borderRadius: 999, border: '1px solid #d9d9e0', background: copiedAll ? '#e8f6ed' : '#fff', color: copiedAll ? '#127b3c' : '#1c2024', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s ease' }}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                        {copiedAll ? '已复制' : '复制全部'}
+                      </button>
+                      <button onClick={downloadCards} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 32, padding: '0 12px', borderRadius: 999, border: '1px solid #d9d9e0', background: '#fff', color: '#1c2024', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                        下载 TXT
+                      </button>
+                    </div>
                   </div>
                   {detail.cards.map((c, i) => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: '#f0f0f3', borderRadius: 12, marginBottom: 8 }}>
@@ -349,10 +407,10 @@ export default function QueryPage() {
                       <button onClick={() => copy(c.content, i)} style={{ padding: '6px 14px', background: copiedIdx === i ? '#127b3c' : '#000', color: '#fff', border: 'none', borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0, transition: 'all .2s', minWidth: 56, fontFamily: 'inherit' }}>{copiedIdx === i ? '已复制' : '复制'}</button>
                     </div>
                   ))}
-                  {copiedIdx !== null && (
+                  {(copiedIdx !== null || copiedAll) && (
                     <div style={{ marginTop: 8, padding: '10px 14px', background: 'rgba(18,123,60,0.08)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#127b3c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 6 9 17l-5-5"/></svg>
-                      <span style={{ fontSize: 13, color: '#127b3c', fontWeight: 600 }}>卡密已复制到剪贴板</span>
+                      <span style={{ fontSize: 13, color: '#127b3c', fontWeight: 600 }}>{copiedAll ? '已复制全部卡密到剪贴板' : '卡密已复制到剪贴板'}</span>
                     </div>
                   )}
                 </div>

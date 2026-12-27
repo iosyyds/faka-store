@@ -52,6 +52,7 @@ export default function ProductPage() {
   const [isMobile, setIsMobile] = useState(false);
   const [isWechat, setIsWechat] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [selectedSpecId, setSelectedSpecId] = useState(0);
   const [contact, setContact] = useState('');
   const [ordering, setOrdering] = useState(false);
   const [toast, setToast] = useState('');
@@ -95,6 +96,13 @@ export default function ProductPage() {
       }).then(d => {
         if (d && d.code === 0 && d.data) {
           setProduct(d.data);
+          const specs = Array.isArray(d.data.specs) ? d.data.specs : [];
+          if (specs.length > 0) {
+            const firstAvailable = specs.find((sp: any) => Number(sp.stock) > 0) || specs[0];
+            setSelectedSpecId(Number(firstAvailable.id));
+          } else {
+            setSelectedSpecId(0);
+          }
           if (document && d.data.name) document.title = `${d.data.name} - 甜甜发卡`;
           // 购买须知：按行拆成逐条勾选事项，PC 端进页强提示
           const raw = String(d.data.purchase_notice || '').trim();
@@ -117,6 +125,9 @@ export default function ProductPage() {
     if (!contact.trim()) { showToast('请填写手机号'); return; }
     if (String(contact).trim().length < 6) { showToast('请填写正确的手机号'); return; }
     if (!product) return;
+    if (hasSpecs && !activeSpec) { showToast('请选择规格'); return; }
+    if (isSoldOut) { showToast(hasSpecs ? '该规格已售罄' : '该商品已缺货'); return; }
+    if (quantity > availableStock) { showToast('库存不足'); return; }
     setConfirmChecked(CONFIRM_ITEMS.map(() => false));
     setConfirmOpen(true);
   };
@@ -132,7 +143,7 @@ export default function ProductPage() {
     fetch(`${API_BASE}/order_create.php`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ product_id: product.id, quantity, contact, pay_method: 'alipay' })
+      body: JSON.stringify({ product_id: product.id, spec_id: hasSpecs && activeSpec ? Number(activeSpec.id) : 0, quantity, contact, pay_method: 'alipay' })
     }).then(r => r.json()).then(data => {
       if (data.code === 0 || data.code === 200 || data.success) {
         const order = data.data || data.order || data;
@@ -140,8 +151,8 @@ export default function ProductPage() {
         const orderNo = String(order.order_no || order.order_id || order.id || '');
         try {
           const payPayload = JSON.stringify({
-            order_no: orderNo, qr, amount: Number(product.price * quantity).toFixed(2),
-            name: product.name, contact, quantity,
+            order_no: orderNo, qr, amount: Number(order.total_amount || unitPrice * quantity).toFixed(2),
+            name: product.name + (hasSpecs && activeSpec ? ` - ${activeSpec.spec_name}` : ''), contact, quantity,
           });
           sessionStorage.setItem('tk_pay', payPayload);
           // 新窗口是下单前就打开的空白页，sessionStorage 不含本单信息，这里同步写入
@@ -193,7 +204,7 @@ export default function ProductPage() {
         if (st === 'paid' || st === 1 || st === 'success') {
           clearInterval(pollTimerRef.current);
           stopped = true;
-          window.location.href = '/query';
+          window.location.href = `/query?contact=${encodeURIComponent(payContact)}`;
         }
       }).catch(() => {});
     };
@@ -224,7 +235,15 @@ export default function ProductPage() {
     }
   };
 
-  const isSoldOut = product ? Number(product.stock) === 0 : false;
+  const specs: any[] = Array.isArray(product?.specs) ? product.specs : [];
+  const hasSpecs = specs.length > 0;
+  const activeSpec = hasSpecs ? (specs.find((sp) => Number(sp.id) === Number(selectedSpecId)) || null) : null;
+  const unitPrice = hasSpecs ? Number(activeSpec?.price ?? 0) : Number(product?.price || 0);
+  const unitOriginalPrice = hasSpecs
+    ? (activeSpec?.original_price ? Number(activeSpec.original_price) : null)
+    : (product?.original_price ? Number(product.original_price) : null);
+  const availableStock = product ? (hasSpecs ? Number(activeSpec?.stock ?? 0) : Number(product.stock || 0)) : 0;
+  const isSoldOut = product ? (hasSpecs ? (!activeSpec || Number(activeSpec.stock) <= 0) : Number(product.stock) <= 0) : false;
 
   /* ===== 商品缩略图 SVG（无图时的默认图标，SVG 不用 emoji） ===== */
   const thumbSvg = (size: number, gradId: string) => (
@@ -248,7 +267,12 @@ export default function ProductPage() {
       {product?.tag_text && <span className={(product.tag_color || '').includes('gradient') ? 'tag-sweep' : ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...softTagStyle(product.tag_color), fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>{product.tag_text}</span>}
       {product?.is_hot == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.orange, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>热门</span>}
       {product?.is_top == 1 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.blue, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>置顶</span>}
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.green, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>库存 {product?.stock} 件</span>
+      {isSoldOut ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, background: '#fde8e8', color: '#c8281e', fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>已售罄</span>
+      ) : (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.green, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>{`库存 ${availableStock} 件`}</span>
+      )}
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 28, padding: '0 11px', borderRadius: 999, ...SOFT_BADGE.gray, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1 }}>{`已售 ${product?.sales || 0}`}</span>
       <button onClick={shareProduct} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 28, padding: '0 11px', borderRadius: 999, border: 'none', ...SOFT_BADGE.blue, fontSize: 12, fontWeight: 700, letterSpacing: '0.01em', lineHeight: 1, cursor: 'pointer', fontFamily: 'inherit', transition: 'filter .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(0.96)'; }} onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
         分享
@@ -262,11 +286,49 @@ export default function ProductPage() {
       <div style={{ fontSize: isMobile ? 20 : 24, fontWeight: 750, color: TK.black, letterSpacing: '-0.03em', lineHeight: 1.25, wordBreak: 'break-word' }}>{product.name}</div>
       <div style={{ marginTop: 10 }}>{tagsRow}</div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '16px 0 0' }}>
-        <span style={{ fontSize: 30, fontWeight: 800, color: TK.black, letterSpacing: '-0.03em' }}>¥{Number(product.price).toFixed(2)}</span>
-        {product.original_price && Number(product.original_price) > Number(product.price) && (
-          <span style={{ fontSize: 14, color: TK.mutedSoft, textDecoration: 'line-through' }}>¥{Number(product.original_price).toFixed(2)}</span>
+        <span style={{ fontSize: 30, fontWeight: 800, color: TK.black, letterSpacing: '-0.03em' }}>¥{unitPrice.toFixed(2)}</span>
+        {unitOriginalPrice !== null && unitOriginalPrice > unitPrice && (
+          <span style={{ fontSize: 14, color: TK.mutedSoft, textDecoration: 'line-through' }}>¥{unitOriginalPrice.toFixed(2)}</span>
         )}
       </div>
+
+      {hasSpecs && (
+        <div style={{ marginTop: 18, marginBottom: isMobile ? 0 : 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: TK.text }}>规格</div>
+            {activeSpec && (
+              <div style={{ fontSize: 12, color: TK.muted, display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                <span style={{ flexShrink: 0 }}>已选</span>
+                <span style={{ color: TK.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeSpec.spec_name}</span>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {specs.map((sp: any) => {
+              const selected = Number(sp.id) === Number(selectedSpecId);
+              const soldOut = Number(sp.stock) <= 0;
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  disabled={soldOut}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    if (soldOut) return;
+                    setSelectedSpecId(Number(sp.id));
+                    setQuantity((q) => Math.min(Math.max(1, Number(sp.stock) || 1), Math.max(1, q)));
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 40, padding: '0 14px', borderRadius: 999, border: `1.5px solid ${selected ? TK.black : '#d9d9e0'}`, background: selected ? TK.black : '#fff', color: selected ? '#fff' : TK.text, fontSize: 13, fontWeight: 600, cursor: soldOut ? 'not-allowed' : 'pointer', opacity: soldOut ? 0.45 : 1, fontFamily: 'inherit', transition: 'all .15s ease', boxSizing: 'border-box' }}
+                >
+                  <span style={{ textDecoration: soldOut ? 'line-through' : 'none' }}>{sp.spec_name}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, opacity: selected ? 0.82 : 0.6 }}>¥{Number(sp.price).toFixed(2)}</span>
+                  {soldOut && <span style={{ fontSize: 11, fontWeight: 700 }}>已售罄</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div style={{ borderTop: `1px solid ${TK.border}`, margin: '20px 0', display: isMobile ? 'block' : 'none' }} />
 
@@ -285,15 +347,15 @@ export default function ProductPage() {
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <button onClick={() => setQuantity(Math.max(1, quantity - 1))} style={{ width: 42, height: 40, border: '1px solid #d9d9e0', borderRadius: '10px 0 0 10px', background: '#fff', cursor: 'pointer', fontSize: 15, fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', color: TK.text, transition: 'background .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = TK.bg; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}>-</button>
             <span style={{ fontSize: 15, fontWeight: 700, minWidth: 56, height: 40, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #d9d9e0', borderLeft: 'none', borderRight: 'none', background: '#fff', color: TK.text }}>{quantity}</span>
-            <button onClick={() => setQuantity(Math.min(product.stock, quantity + 1))} style={{ width: 42, height: 40, border: '1px solid #d9d9e0', borderRadius: '0 10px 10px 0', background: '#fff', cursor: 'pointer', fontSize: 15, fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', color: TK.text, transition: 'background .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = TK.bg; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}>+</button>
+            <button onClick={() => setQuantity(Math.min(Math.max(1, availableStock), quantity + 1))} disabled={isSoldOut || quantity >= availableStock} style={{ width: 42, height: 40, opacity: isSoldOut || quantity >= availableStock ? 0.45 : 1, cursor: isSoldOut || quantity >= availableStock ? 'not-allowed' : 'pointer', border: '1px solid #d9d9e0', borderRadius: '0 10px 10px 0', background: '#fff', fontSize: 15, fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', color: TK.text, transition: 'background .2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = TK.bg; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#fff'; }}>+</button>
           </div>
         </div>
-        <span style={{ fontSize: 12, color: TK.muted, marginBottom: 8 }}>库存 {product.stock} 件</span>
+        <span style={{ fontSize: 12, color: isSoldOut ? '#c8281e' : TK.muted, marginBottom: 8 }}>{isSoldOut ? '已售罄' : `库存 ${availableStock} 件`}</span>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: TK.bg, borderRadius: 12, marginBottom: 18 }}>
         <span style={{ fontSize: 13, color: TK.muted }}>合计</span>
-        <span style={{ fontSize: 20, fontWeight: 800, color: TK.black, letterSpacing: '-0.02em' }}>¥{Number(product.price * quantity).toFixed(2)}</span>
+        <span style={{ fontSize: 20, fontWeight: 800, color: TK.black, letterSpacing: '-0.02em' }}>¥{(unitPrice * quantity).toFixed(2)}</span>
       </div>
 
       {/* 付款方式：浅灰容器 + 紧凑胶囊选项（不铺满整行） */}
@@ -562,7 +624,7 @@ export default function ProductPage() {
             </div>
 
             {/* 主按钮：我已付款，查看订单 */}
-            <button onClick={() => { window.location.href = '/query'; }} style={{ width: '100%', height: 48, borderRadius: 14, border: 'none', background: 'linear-gradient(180deg, #2f6bff, #1a56f0)', color: '#fff', fontSize: 15.5, fontWeight: 800, letterSpacing: '-0.01em', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 6px 16px rgba(26,86,240,0.28)', transition: 'filter .15s ease, transform .15s ease' }} onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.05)'; }} onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; e.currentTarget.style.transform = 'none'; }} onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.985)'; }} onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}>
+            <button onClick={() => { window.location.href = `/query?contact=${encodeURIComponent(payContact)}`; }} style={{ width: '100%', height: 48, borderRadius: 14, border: 'none', background: 'linear-gradient(180deg, #2f6bff, #1a56f0)', color: '#fff', fontSize: 15.5, fontWeight: 800, letterSpacing: '-0.01em', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 6px 16px rgba(26,86,240,0.28)', transition: 'filter .15s ease, transform .15s ease' }} onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.05)'; }} onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; e.currentTarget.style.transform = 'none'; }} onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.985)'; }} onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}>
               我已付款，查看订单
             </button>
 
