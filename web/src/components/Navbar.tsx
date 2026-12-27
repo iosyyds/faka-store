@@ -64,10 +64,16 @@ export default function Navbar({
   const [annLoaded, setAnnLoaded] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const noticeBootstrapRef = React.useRef(false);
-  // 语言切换下拉（仅电脑端）
+  // 语言切换下拉（电脑端）
   const [langOpen, setLangOpen] = useState(false);
+  // 手机端汉堡菜单与语言选择
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileLangOpen, setMobileLangOpen] = useState(false);
   const lang = useLang();
   const langRef = React.useRef<HTMLDivElement>(null);
+
+  // 路由变化时自动收起手机端菜单
+  useEffect(() => { setMobileMenuOpen(false); setMobileLangOpen(false); }, [pathname]);
 
   useEffect(() => {
     if (!langOpen) return;
@@ -136,6 +142,17 @@ export default function Navbar({
     <NoticeModal items={annItems} onClose={closeNotice} onRead={readNotice} />
   ) : null;
 
+  // 站内切换用 Next Link（客户端路由，不整页刷新）；非简体时先隐藏正文，待新页面翻译完再显示，避免中文闪一下
+  const markNav = () => {
+    try {
+      if (getLang() !== 'zh-cn') {
+        const d = document.documentElement;
+        d.classList.add('tk-i18n-pending');
+        setTimeout(() => d.classList.remove('tk-i18n-pending'), 2500);
+      }
+    } catch (e) {}
+  };
+
   const pText = primaryText ?? buttonText ?? '';
   const pHref = primaryHref ?? buttonHref ?? '/';
   const sText = secondaryText ?? '';
@@ -155,16 +172,6 @@ export default function Navbar({
     const cur = norm === '' ? '/' : norm.replace(/\/+$/, '') || '/';
     const isLinkActive = (m: string[]) => m.includes(cur);
     const curLang = LANGS.find(l => l.code === lang) || LANGS[0];
-    // 站内切换用 Next Link（客户端路由，不整页刷新）；非简体时先隐藏正文，待新页面翻译完再显示，避免中文闪一下
-    const markNav = () => {
-      try {
-        if (getLang() !== 'zh-cn') {
-          const d = document.documentElement;
-          d.classList.add('tk-i18n-pending');
-          setTimeout(() => d.classList.remove('tk-i18n-pending'), 2500);
-        }
-      } catch (e) {}
-    };
     const renderLink = (l: { text: string; href: string; icon: string; match: string[] }) => {
       const active = isLinkActive(l.match);
       return (
@@ -309,85 +316,123 @@ export default function Navbar({
     );
   }
 
-  /* ===== 手机端：保持原样不动 ===== */
-  return (
-    <nav style={{
-      position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-      background: 'transparent',
-      fontFamily: NAV_FONT,
-      padding: '10px 14px 0',
-      boxSizing: 'border-box',
-    }}>
-      <div style={{
-        maxWidth: 980, margin: '0 auto',
-        height: 56,
-        background: 'rgba(255,255,255,0.88)',
-        backdropFilter: 'saturate(180%) blur(20px)',
-        WebkitBackdropFilter: 'saturate(180%) blur(20px)',
-        border: '1px solid rgba(0,0,0,0.06)',
-        borderRadius: 22,
-        boxShadow: '0 4px 24px rgba(0,0,0,0.06)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '0 14px',
-        boxSizing: 'border-box',
-      }}>
-        {/* 左侧：logo + 站点标题 */}
-        <div
-          style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
-          onClick={() => { window.location.href = '/'; }}
-          onMouseEnter={() => setTitleHover(true)}
-          onMouseLeave={() => setTitleHover(false)}
-        >
-          <img src="/logo.png" alt="logo" style={{
-            width: 24, height: 24,
-            borderRadius: 8, objectFit: 'cover', display: 'block',
-          }} />
-          <span style={{
-            fontSize: 14, fontWeight: 700, lineHeight: 1.2,
-            color: titleHover ? '#007AFF' : '#1D1D1F',
-            letterSpacing: -0.4, transition: 'color 0.2s ease',
-          }}>甜甜发卡</span>
-        </div>
+  /* ===== 手机端：小优商店 Tokyo 风格导航（胶囊 + 订单查询 + 汉堡菜单） ===== */
+  const curM = (() => {
+    const n = (pathname || '/').replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+    return n === '' ? '/' : n.replace(/\/+$/, '') || '/';
+  })();
+  const mActive = (m: string[]) => m.includes(curM);
+  const curLangM = LANGS.find(l => l.code === lang) || LANGS[0];
+  const mLinks: { text: string; href: string; icon: string; match: string[] }[] = [
+    { text: '购物', href: '/', icon: 'cart', match: ['/', '/product'] },
+    { text: '订单查询', href: '/query', icon: 'query', match: ['/query'] },
+    { text: '常见问题', href: '/faq', icon: 'faq', match: ['/faq'] },
+  ];
+  const mIcon = (k: string) => {
+    const c = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, style: { flexShrink: 0 } };
+    if (k === 'cart') return (<svg {...c}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>);
+    if (k === 'query') return (<svg {...c}><path d="M20 17a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.9a2 2 0 0 1-1.69-.9l-.81-1.2a2 2 0 0 0-1.67-.9H8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2Z"/><path d="M2 8v11a2 2 0 0 0 2 2h14"/></svg>);
+    if (k === 'faq') return (<svg {...c}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>);
+    if (k === 'notice') return (<svg {...c}><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>);
+    return null;
+  };
 
-        {/* 右侧：描边次要按钮 + 蓝色实心主按钮 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {sText && (
-            <button
-              onClick={() => { window.location.href = sHref; }}
-              style={{
-                height: 34, padding: '0 16px', borderRadius: 980,
-                background: 'transparent', color: '#1D1D1F',
-                border: '1px solid rgba(0,0,0,0.18)',
-                fontSize: 13, fontWeight: 500, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: NAV_FONT, transition: 'all 0.2s ease',
-                whiteSpace: 'nowrap',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = '#F5F5F7'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.transform = 'scale(1)'; }}
-              onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.95)'; }}
-              onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
-            >{sText}</button>
-          )}
-          {pText && (
-            <button
-              onClick={() => { window.location.href = pHref; }}
-              style={{
-                height: 34, padding: '0 18px', borderRadius: 980,
-                background: '#007AFF', color: '#fff', border: 'none',
-                fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: NAV_FONT, transition: 'all 0.2s ease',
-                boxShadow: '0 2px 10px rgba(0,122,255,0.25)',
-                whiteSpace: 'nowrap',
-              }}
-              onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.95)'; e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,122,255,0.2)'; }}
-              onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = '0 2px 10px rgba(0,122,255,0.25)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = '0 2px 10px rgba(0,122,255,0.25)'; }}
-            >{pText}</button>
+  return (
+    <>
+      <nav className="tkm-nav">
+        <div className="tkm-shell">
+          <div className="tkm-row">
+            <Link href="/" onClick={markNav} className="tkm-brand">
+              <img src="/logo.png" alt="logo" />
+              <span className="tkm-brand-chip">
+                <span className="tkm-brand-name">甜甜发卡</span>
+              </span>
+            </Link>
+            <div className="tkm-actions">
+              <Link
+                href="/query"
+                onClick={() => { markNav(); setMobileMenuOpen(false); }}
+                className={'tkm-query' + (mActive(['/query']) ? ' is-active' : '')}
+              >
+                {mIcon('query')}
+                <span>订单查询</span>
+              </Link>
+              <button
+                type="button"
+                className="tkm-toggle"
+                aria-label={mobileMenuOpen ? '关闭菜单' : '打开菜单'}
+                aria-expanded={mobileMenuOpen}
+                onClick={() => { setMobileMenuOpen(v => !v); setMobileLangOpen(false); }}
+              >
+                {mobileMenuOpen ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                ) : (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {mobileMenuOpen && (
+            <div className="tkm-panel">
+              {mLinks.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => { markNav(); setMobileMenuOpen(false); }}
+                  className={'tkm-link' + (mActive(l.match) ? ' is-active' : '')}
+                >
+                  {mIcon(l.icon)}
+                  <span>{l.text}</span>
+                </Link>
+              ))}
+              <button
+                type="button"
+                className="tkm-link"
+                onClick={() => { setMobileMenuOpen(false); openNotice(); }}
+              >
+                {mIcon('notice')}
+                <span>公告</span>
+              </button>
+              <button
+                type="button"
+                className={'tkm-link tkm-lang-btn' + (mobileLangOpen ? ' is-active' : '')}
+                onClick={() => setMobileLangOpen(v => !v)}
+                aria-expanded={mobileLangOpen}
+                aria-label="切换语言"
+                data-i18n-skip
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span style={{ flex: 1, textAlign: 'left' }}>{curLangM.short}</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: mobileLangOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s ease' }}><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              {mobileLangOpen && (
+                <div className="tkm-lang-list" role="listbox" aria-label="语言" data-i18n-skip>
+                  {LANGS.map((o) => {
+                    const sel = lang === o.code;
+                    return (
+                      <button
+                        key={o.code}
+                        type="button"
+                        role="option"
+                        aria-selected={sel}
+                        className={'tkm-lang-opt' + (sel ? ' is-sel' : '')}
+                        onClick={() => { setLang(o.code); setMobileLangOpen(false); setMobileMenuOpen(false); }}
+                      >
+                        <span>{o.label}</span>
+                        {sel && (
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0d74ce" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 6 9 17l-5-5"/></svg>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </div>
-      </div>
-    </nav>
+      </nav>
+      {noticeModal}
+    </>
   );
 }

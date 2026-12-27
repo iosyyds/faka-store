@@ -3,10 +3,6 @@ import { useState } from 'react';
 import Navbar from '@/components/Navbar';
 
 const API_BASE = 'https://api.puaaa.cn/api';
-const appleBlue = '#007AFF';
-const appleGray = '#F2F2F7';
-const appleText = '#1D1D1F';
-const appleSubtext = '#86868B';
 
 export default function AfterSalePage() {
   const [orderNo, setOrderNo] = useState('');
@@ -30,35 +26,34 @@ export default function AfterSalePage() {
     finally { setSubmitting(false); }
   }
 
-  const inputStyle: React.CSSProperties = { width: '100%', padding: '12px 14px', border: 'none', background: appleGray, borderRadius: 12, fontSize: 14, outline: 'none' };
+  const inputStyle: React.CSSProperties = { width: '100%', height: 46, padding: '0 14px', border: '1px solid #d9d9e0', background: '#ffffff', borderRadius: 14, fontSize: 14, outline: 'none', boxSizing: 'border-box', color: '#1c2024', transition: 'all 0.2s ease', fontFamily: 'inherit' };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif', color: appleText }}>
+    <div style={{ minHeight: '100vh', background: '#f0f0f3', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif', color: '#1c2024' }}>
       <Navbar primaryText="返回首页" primaryHref="/" secondaryText="订单查询" secondaryHref="/query" />
-      <div style={{ maxWidth: 440, margin: '0 auto', padding: '96px 22px 40px' }}>
-        <div style={{ background: '#fff', borderRadius: 20, padding: 28, boxShadow: '0 4px 24px rgba(0,0,0,0.06)', border: '1px solid rgba(0,0,0,0.04)' }}>
-          <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <div style={{ width: 48, height: 48, margin: '0 auto 12px', borderRadius: 14, background: 'linear-gradient(135deg,#FF9500,#FF3B30)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 16px rgba(255,59,48,0.2)' }}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-            </div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', letterSpacing: -0.5 }}>售后反馈</h2>
-            <p style={{ fontSize: 13, color: appleSubtext, margin: 0 }}>如遇卡密无效、商品问题，请填写以下信息</p>
+      <div style={{ width: 'min(560px, calc(100% - 24px))', margin: '0 auto', padding: '88px 0 48px' }}>
+        <div style={{ padding: '10px 2px 16px' }}>
+          <p style={{ margin: '0 0 10px', color: '#60646c', fontSize: 11.2, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1.4 }}>After Sale</p>
+          <h1 style={{ margin: 0, color: '#000000', fontSize: 'clamp(1.9rem, 4vw, 2.5rem)', fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 1.05 }}>售后反馈</h1>
+          <p style={{ margin: '12px 0 0', color: '#60646c', fontSize: 14.5, lineHeight: 1.5 }}>如遇卡密无效、商品问题，请填写以下信息。</p>
+        </div>
+        <div style={{ background: '#ffffff', borderRadius: 24, padding: 20, boxShadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)', border: '1px solid #e0e1e6' }}>
+          <div style={{ padding: '2px 2px 14px', marginBottom: 14, borderBottom: '1px solid #e0e1e6', color: '#60646c', fontSize: 11.2, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Feedback</div>
+          <div style={{ marginBottom: 14 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#60646c', marginBottom: 6 }}>订单号 *</label>
+            <input type="text" placeholder="请输入您的订单号" value={orderNo} onChange={(e) => setOrderNo(e.target.value)} style={inputStyle} onFocus={(e) => { e.currentTarget.style.borderColor = '#000'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,0,0,0.06)'; }} onBlur={(e) => { e.currentTarget.style.borderColor = '#d9d9e0'; e.currentTarget.style.boxShadow = 'none'; }} />
           </div>
           <div style={{ marginBottom: 14 }}>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: appleSubtext, marginBottom: 6 }}>订单号 *</label>
-            <input type="text" placeholder="请输入您的订单号" value={orderNo} onChange={(e) => setOrderNo(e.target.value)} style={inputStyle} onFocus={(e) => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 2px rgba(0,122,255,0.3)'; }} onBlur={(e) => { e.currentTarget.style.background = appleGray; e.currentTarget.style.boxShadow = 'none'; }} />
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#60646c', marginBottom: 6 }}>微信号 *</label>
+            <input type="text" placeholder="请输入微信号" value={contact} onChange={(e) => setContact(e.target.value)} style={inputStyle} onFocus={(e) => { e.currentTarget.style.borderColor = '#000'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,0,0,0.06)'; }} onBlur={(e) => { e.currentTarget.style.borderColor = '#d9d9e0'; e.currentTarget.style.boxShadow = 'none'; }} />
           </div>
-          <div style={{ marginBottom: 14 }}>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: appleSubtext, marginBottom: 6 }}>微信号 *</label>
-            <input type="text" placeholder="请输入微信号" value={contact} onChange={(e) => setContact(e.target.value)} style={inputStyle} onFocus={(e) => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 2px rgba(0,122,255,0.3)'; }} onBlur={(e) => { e.currentTarget.style.background = appleGray; e.currentTarget.style.boxShadow = 'none'; }} />
+          <div style={{ marginBottom: 18 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#60646c', marginBottom: 6 }}>问题描述 *</label>
+            <textarea placeholder="请详细描述您遇到的问题..." value={desc} onChange={(e) => setDesc(e.target.value)} rows={4} style={{ ...inputStyle, height: 'auto', padding: '12px 14px', resize: 'vertical' }} onFocus={(e) => { e.currentTarget.style.borderColor = '#000'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,0,0,0.06)'; }} onBlur={(e) => { e.currentTarget.style.borderColor = '#d9d9e0'; e.currentTarget.style.boxShadow = 'none'; }} />
           </div>
-          <div style={{ marginBottom: 20 }}>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: appleSubtext, marginBottom: 6 }}>问题描述 *</label>
-            <textarea placeholder="请详细描述您遇到的问题..." value={desc} onChange={(e) => setDesc(e.target.value)} rows={4} style={{ ...inputStyle, resize: 'vertical' }} onFocus={(e) => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 2px rgba(0,122,255,0.3)'; }} onBlur={(e) => { e.currentTarget.style.background = appleGray; e.currentTarget.style.boxShadow = 'none'; }} />
-          </div>
-          {err && <div style={{ color: '#FF3B30', fontSize: 12, marginBottom: 10, textAlign: 'center' }}>{err}</div>}
-          {msg && <div style={{ color: '#34C759', fontSize: 12, marginBottom: 10, textAlign: 'center' }}>{msg}</div>}
-          <button onClick={handleSubmit} disabled={submitting} style={{ width: '100%', padding: '13px', borderRadius: 14, border: 'none', background: appleBlue, color: '#fff', fontSize: 15, fontWeight: 600, cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.6 : 1, boxShadow: '0 4px 14px rgba(0,122,255,0.3)' }}>{submitting ? '提交中...' : '提交反馈'}</button>
+          {err && <div style={{ marginBottom: 12, padding: '10px 14px', background: 'rgba(217,45,32,0.08)', borderRadius: 12, color: '#d92d20', fontSize: 13, fontWeight: 500 }}>{err}</div>}
+          {msg && <div style={{ marginBottom: 12, padding: '10px 14px', background: 'rgba(18,123,60,0.08)', borderRadius: 12, color: '#127b3c', fontSize: 13, fontWeight: 600 }}>{msg}</div>}
+          <button onClick={handleSubmit} disabled={submitting} style={{ width: '100%', height: 46, borderRadius: 999, border: 'none', background: '#000000', color: '#fff', fontSize: 14, fontWeight: 700, cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.6 : 1, fontFamily: 'inherit' }}>{submitting ? '提交中...' : '提交反馈'}</button>
         </div>
       </div>
     </div>

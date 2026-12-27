@@ -27,6 +27,8 @@ export const EN: Record<string, string> = {
   '已售': 'Sold',
   '购买': 'Buy',
   '立即购买': 'Buy Now',
+  '展开全部': 'Expand All',
+  '收起': 'Collapse',
   '缺货': 'Sold Out',
   '已售罄': 'Sold Out',
   '库存紧张': 'Low Stock',
@@ -260,6 +262,8 @@ export const JA: Record<string, string> = {
   '已售': '販売',
   '购买': '購入',
   '立即购买': '今すぐ購入',
+  '展开全部': 'すべて表示',
+  '收起': '折りたたむ',
   '缺货': '在庫切れ',
   '已售罄': '売り切れ',
   '库存紧张': '在庫わずか',
@@ -465,6 +469,7 @@ export const JA: Record<string, string> = {
 
 // 组合文本（带数字/变量）的翻译规则
 export const PATTERNS: { re: RegExp; en: string; ja: string }[] = [
+  { re: /^库存\s*(\d+)$/, en: 'Stock $1', ja: '在庫 $1' },
   { re: /^已售\s*(\d+)\s*·?$/, en: 'Sold $1', ja: '販売 $1' },
   { re: /^已售\s*(\d+)\s*·\s*(库存紧张|库存充足|已售罄)$/, en: 'Sold $1 · $2', ja: '販売 $1 · $2' },
   { re: /^(\d+)\s*件$/, en: '$1 pcs', ja: '$1 点' },

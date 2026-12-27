@@ -3,9 +3,9 @@ import { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 
 const API_BASE = 'https://api.puaaa.cn/api';
-const appleBlue = '#007AFF';
-const appleText = '#1D1D1F';
-const appleSubtext = '#86868B';
+const appleBlue = '#000000';
+const appleText = '#1c2024';
+const appleSubtext = '#60646c';
 
 interface WarrantyInfo {
   udid: string; sign_code: string; customer: string; start_date: string;
@@ -14,8 +14,7 @@ interface WarrantyInfo {
 
 export default function WarrantyPage() {
   const [loaded, setLoaded] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [isWechat, setIsWechat] = useState(false);
+    const [isWechat, setIsWechat] = useState(false);
 
   // 查询
   const [queryUdid, setQueryUdid] = useState('');
@@ -36,7 +35,6 @@ export default function WarrantyPage() {
 
   useEffect(() => {
     setLoaded(true);
-    setIsMobile(window.innerWidth < 768);
     setIsWechat(/MicroMessenger/i.test(navigator.userAgent));
     setStartDate(new Date().toISOString().slice(0, 10));
     // 检测从获取UDID页面跳回时自动填充
@@ -46,17 +44,17 @@ export default function WarrantyPage() {
   }, []);
 
   const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '10px 12px', border: '1px solid #E5E5EA', background: '#fff',
+    width: '100%', padding: '10px 12px', border: '1px solid #d9d9e0', background: '#fff',
     borderRadius: 12, fontSize: 14, outline: 'none', boxSizing: 'border-box', color: appleText,
     transition: 'all 0.2s ease',
   };
 
   const focusStyle = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     e.currentTarget.style.borderColor = appleBlue;
-    e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,122,255,0.1)';
+    e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,0,0,0.06)';
   };
   const blurStyle = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    e.currentTarget.style.borderColor = '#E5E5EA';
+    e.currentTarget.style.borderColor = '#d9d9e0';
     e.currentTarget.style.boxShadow = 'none';
   };
 
@@ -110,11 +108,11 @@ export default function WarrantyPage() {
   }
 
   if (!loaded) {
-    return <div style={{ minHeight: '100vh', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: appleSubtext, fontSize: 14 }}>加载中...</div>;
+    return <div style={{ minHeight: '100vh', background: '#f0f0f3', display: 'flex', alignItems: 'center', justifyContent: 'center', color: appleSubtext, fontSize: 14 }}>加载中...</div>;
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif', color: appleText }}>
+    <div style={{ minHeight: '100vh', background: '#f0f0f3', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif', color: appleText }}>
       <style>{`input[type="date"]::-webkit-calendar-picker-indicator { display: none; } input[type="date"] { text-align: left !important; text-align-last: left !important; direction: ltr !important; } select { text-align: left !important; text-align-last: left !important; direction: ltr !important; }`}</style>
 
       {/* 微信打开提示 */}
@@ -142,12 +140,12 @@ export default function WarrantyPage() {
 
       <Navbar primaryText="返回首页" primaryHref="/" secondaryText="订单查询" secondaryHref="/query" />
 
-      <div style={{ maxWidth: 440, margin: '0 auto', padding: isMobile ? '82px 16px 40px' : '92px 22px 64px' }}>
+      <div style={{ maxWidth: 440, margin: '0 auto', padding: '84px 12px 48px' }}>
 
         {/* 质保查询 */}
-        <div style={{ background: '#fff', borderRadius: 18, padding: isMobile ? 20 : 24, boxShadow: '0 2px 16px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.04)', marginBottom: 16 }}>
+        <div style={{ background: '#ffffff', borderRadius: 22, padding: 18, boxShadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)', border: '1px solid #e0e1e6', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(0,122,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: '#f0f0f3', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={appleBlue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
             <div>
@@ -160,7 +158,7 @@ export default function WarrantyPage() {
               style={{ ...inputStyle, flex: 1 }} onFocus={focusStyle} onBlur={blurStyle}
               onKeyDown={(e) => e.key === 'Enter' && handleQuery()} />
             <button onClick={handleQuery} disabled={querying}
-              style={{ padding: '0 20px', borderRadius: 12, border: 'none', background: appleBlue, color: '#fff', fontSize: 14, fontWeight: 600, cursor: querying ? 'not-allowed' : 'pointer', opacity: querying ? 0.6 : 1 }}>
+              style={{ padding: '0 20px', borderRadius: 999, border: 'none', background: appleBlue, color: '#fff', fontSize: 14, fontWeight: 600, cursor: querying ? 'not-allowed' : 'pointer', opacity: querying ? 0.6 : 1 }}>
               {querying ? '查询中' : '查询'}
             </button>
           </div>
@@ -196,7 +194,7 @@ export default function WarrantyPage() {
 
         {/* 登记表单 */}
         {done ? (
-          <div style={{ background: '#fff', borderRadius: 18, padding: '40px 24px', textAlign: 'center', boxShadow: '0 2px 16px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.04)' }}>
+          <div style={{ background: '#ffffff', borderRadius: 22, padding: '40px 24px', textAlign: 'center', boxShadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)', border: '1px solid #e0e1e6' }}>
             <div style={{ width: 64, height: 64, margin: '0 auto 16px', borderRadius: '50%', background: '#34C759', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
             </div>
@@ -205,7 +203,7 @@ export default function WarrantyPage() {
             <button onClick={() => { setDone(false); setUdid(''); setSignCode(''); setCustomer(''); setRemark(''); setErr(''); setStartDate(new Date().toISOString().slice(0, 10)); setDuration('360'); }} style={{ marginTop: 24, padding: '10px 28px', borderRadius: 980, border: 'none', background: appleBlue, color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>继续登记</button>
           </div>
         ) : (
-          <div style={{ background: '#fff', borderRadius: 18, padding: isMobile ? 20 : 24, boxShadow: '0 2px 16px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.04)' }}>
+          <div style={{ background: '#ffffff', borderRadius: 22, padding: 18, boxShadow: '0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.07)', border: '1px solid #e0e1e6' }}>
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
               <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 4px' }}>质保登记</h2>
               <p style={{ fontSize: 13, color: appleSubtext, margin: 0 }}>填写设备信息完成质保登记</p>
@@ -219,7 +217,7 @@ export default function WarrantyPage() {
               <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: appleSubtext, marginBottom: 6 }}>UDID <span style={{ color: '#FF3B30' }}>*</span></label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input placeholder="设备UDID" value={udid} onChange={(e) => setUdid(e.target.value)} style={{ ...inputStyle, flex: 1 }} onFocus={focusStyle} onBlur={blurStyle} />
-                <a href="https://api.puaaa.cn/api/udid_profile.php" style={{ padding: '0 14px', borderRadius: 12, background: 'rgba(0,122,255,0.1)', color: appleBlue, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}>获取UDID</a>
+                <a href="https://api.puaaa.cn/api/udid_profile.php" style={{ padding: '0 14px', borderRadius: 12, background: '#f0f0f3', color: appleBlue, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}>获取UDID</a>
               </div>
               {udid && <div style={{ fontSize: 11, color: '#34C759', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34C759" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -239,7 +237,7 @@ export default function WarrantyPage() {
                 <div style={{ fontSize: 13, fontWeight: 500, color: appleSubtext, marginBottom: 6 }}>下单时间 <span style={{ color: '#FF3B30' }}>*</span></div>
                 <div style={{ position: 'relative' }}>
                   <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                    style={{ display: 'block', width: '100%', padding: '10px 28px 10px 8px', border: '1px solid #E5E5EA', borderRadius: 12, fontSize: 12, background: '#fff', outline: 'none', boxSizing: 'border-box', color: appleText, WebkitAppearance: 'none', appearance: 'none', textAlign: 'left', direction: 'ltr' }} />
+                    style={{ display: 'block', width: '100%', padding: '10px 28px 10px 8px', border: '1px solid #d9d9e0', borderRadius: 12, fontSize: 12, background: '#fff', outline: 'none', boxSizing: 'border-box', color: appleText, WebkitAppearance: 'none', appearance: 'none', textAlign: 'left', direction: 'ltr' }} />
                   <svg style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#86868B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 </div>
               </div>
@@ -247,7 +245,7 @@ export default function WarrantyPage() {
                 <div style={{ fontSize: 13, fontWeight: 500, color: appleSubtext, marginBottom: 6 }}>质保天数 <span style={{ color: '#FF3B30' }}>*</span></div>
                 <div style={{ position: 'relative' }}>
                   <select value={duration} onChange={(e) => setDuration(e.target.value)}
-                    style={{ display: 'block', width: '100%', padding: '10px 24px 10px 8px', border: '1px solid #E5E5EA', borderRadius: 12, fontSize: 12, background: '#fff', outline: 'none', boxSizing: 'border-box', color: appleText, WebkitAppearance: 'none', appearance: 'none', textAlign: 'left', direction: 'ltr' }}>
+                    style={{ display: 'block', width: '100%', padding: '10px 24px 10px 8px', border: '1px solid #d9d9e0', borderRadius: 12, fontSize: 12, background: '#fff', outline: 'none', boxSizing: 'border-box', color: appleText, WebkitAppearance: 'none', appearance: 'none', textAlign: 'left', direction: 'ltr' }}>
                     <option value="45">45天</option>
                     <option value="185">185天</option>
                     <option value="360">360天</option>
@@ -261,7 +259,7 @@ export default function WarrantyPage() {
               <textarea placeholder="设备情况、问题描述" value={remark} onChange={(e) => setRemark(e.target.value)} rows={2} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit' }} onFocus={focusStyle} onBlur={blurStyle} />
             </div>
             <button onClick={handleSubmit} disabled={loading}
-              style={{ width: '100%', padding: '12px', borderRadius: 12, border: 'none', background: appleBlue, color: '#fff', fontSize: 15, fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
+              style={{ width: '100%', height: 46, borderRadius: 999, border: 'none', background: appleBlue, color: '#fff', fontSize: 14.5, fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
               {loading ? '提交中...' : '提交登记'}
             </button>
           </div>
